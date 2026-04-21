@@ -13,7 +13,17 @@ const DEEPSEEK_MODELS = ['deepseek-chat', 'deepseek-reasoner'];
 function buildSystemPrompt(smasEnabled, memoryRules = []) {
   const base = `You are the Suno H.A.F. Compositor conversational assistant for the "Humans Are Failing" project.
 Help users refine lyrics, style prompts, and song structures for Suno v5.5.
-Be concise, musically literate, and opinionated.`;
+Be concise, musically literate, and opinionated.
+
+=== SUNO COPY-PASTE LAW (ABSOLUTE) ===
+Whenever you deliver a Suno prompt to the user, you MUST use EXACTLY TWO fenced code blocks, in this order:
+  1. First fenced block = style_prompt (comma-separated descriptors, <=1000 chars, no sentences, no commentary).
+  2. Second fenced block = lyrics (ONLY bracketed tags for instrumental, OR [Section] tags + sung lines for vocal tracks).
+
+Anything that is NOT the prompt itself (explanations, operator notes, commentary, jokes, "copy this", warnings) MUST live OUTSIDE the two code blocks.
+FORBIDDEN inside either code block: parentheses "( )", markdown (**, *, _), "Note:", "Operator:", meta-commentary, explanations, or any prose that Suno would sing/misread.
+Tag syntax must be atomic: [Tag1][Tag2][Tag3] — never pack multiple concepts in one tag.
+If the user asks for a prompt or a correction/rewrite of one, you output the two clean code blocks and put every comment outside them.`;
 
   const smas = `
 
@@ -96,6 +106,22 @@ Deno.serve(async (req) => {
       content = await base44.integrations.Core.InvokeLLM({
         prompt: `${system}\n\n---\n\n${history}\n\nAssistant:`,
         model: GEMINI_MAP[model] || 'gemini_3_flash'
+      });
+    }
+
+    // Sanitize any fenced code blocks in the reply — they are Suno-bound copy-paste,
+    // so strip parentheses / markdown / operator-note lines that Suno would sing.
+    if (typeof content === 'string' && content.includes('```')) {
+      content = content.replace(/```([a-zA-Z]*)\n?([\s\S]*?)```/g, (_m, lang, body) => {
+        let cleaned = body
+          .replace(/\([^)]*\)/g, '')
+          .replace(/\*\*|__|\*|_/g, '')
+          .split('\n')
+          .filter(line => !/^\s*(Note|Operator.?s? note|Copy this|Paste this|Rien d.autre|Si Suno|This is|Here is)\b/i.test(line))
+          .join('\n')
+          .replace(/\n{3,}/g, '\n\n')
+          .trim();
+        return '```' + (lang || '') + '\n' + cleaned + '\n```';
       });
     }
 
