@@ -1,0 +1,59 @@
+{
+  "name": "SavedPrompt",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "description": "User-friendly title for the prompt"
+    },
+    "genre": {
+      "type": "string",
+      "description": "Genre & style"
+    },
+    "bpm": {
+      "type": "number",
+      "description": "Tempo in BPM"
+    },
+    "lyrics": {
+      "type": "string",
+      "description": "Lyrics block"
+    },
+    "style_prompt": {
+      "type": "string",
+      "description": "Final style prompt sent to Suno"
+    },
+    "structure_preset": {
+      "type": "string",
+      "description": "Song structural preset used"
+    },
+    "quebecois_mode": {
+      "type": "boolean",
+      "default": false,
+      "description": "Qu\u00e9b\u00e9cois Joual identity toggle"
+    },
+    "smas_enabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether NEURONAS \u00b5SMAS debate was used"
+    },
+    "model": {
+      "type": "string",
+      "description": "LLM model used at generation time"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Appended param tags (tempo, groove, vocals, instruments, ambience, mix)"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Free-form notes"
+    }
+  },
+  "required": [
+    "title",
+    "style_prompt"
+  ]
+}

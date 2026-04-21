@@ -1,0 +1,48 @@
+{
+  "name": "ChatSession",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "description": "Session title"
+    },
+    "model": {
+      "type": "string",
+      "description": "LLM model used"
+    },
+    "smas_enabled": {
+      "type": "boolean",
+      "default": true
+    },
+    "messages": {
+      "type": "array",
+      "description": "Chat message history",
+      "items": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "user",
+              "assistant",
+              "system"
+            ]
+          },
+          "content": {
+            "type": "string"
+          },
+          "persona": {
+            "type": "string",
+            "description": "Which NEURONAS persona (if SMAS)"
+          },
+          "timestamp": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "required": [
+    "title"
+  ]
+}

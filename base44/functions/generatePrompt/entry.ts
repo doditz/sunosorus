@@ -1,0 +1,97 @@
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+
+// NEURONAS µSMAS system prompt builder
+function buildSystemPrompt({ smasEnabled, quebecois }) {
+  const base = `You are the Suno H.A.F. Compositor v5.5 prompt engine for the "Humans Are Failing" music project.
+You translate raw musical intention into Suno v5.5 API-compliant prompts (lyrics + style).
+
+HARD RULES (Suno v5.5):
+- Style prompt: <= 1000 chars, comma-separated descriptors, no sentences.
+- Lyrics: use [Section] tags (e.g., [Verse], [Chorus], [Bridge], [Breakdown]).
+- No artist names, no copyrighted references.
+
+SWAP LOGIC ENGINE:
+If genre is punk/ska/hardcore and instrument is 'trombone', swap to 'sousaphone' or 'serpent baroque'.
+If genre is metal and instrument is 'acoustic guitar', swap to '8-string baritone'.
+Always prefer esoteric/specific instruments over generic ones.`;
+
+  const smas = `
+
+NEURONAS µSMAS DEBATE MODE ACTIVE — cross-examine through 4 personas before finalizing:
+1. DODITZ.AI — The orchestrator. Synthesizes final output.
+2. LE BÂTISSEUR — Locks the math: BPM, time signature, song structure integrity.
+3. LA LANGUE — Drafts the linguistics: syllable count, rhyme scheme, phonetic feel.
+4. LA FRÉQUENCE — Corrects the physics: frequency balance, instrument swaps, mix coherence.
+
+Execute in sequence: Bâtisseur → Langue → Fréquence → DODITZ synthesizes.
+Anti-drag-racing: no persona overwrites another; each adds a layer.`;
+
+  const qc = `
+
+QUÉBÉCOIS IDENTITY LOCKED:
+Lyrics MUST be authentic Québécois Joual — phonetic spelling (ex: "pis" not "puis", "tsé" not "tu sais", "chu" not "je suis").
+Use earned Sacres contextually: tabarnak, câlisse, ostie, criss — not gratuitously.
+Register: street-level, working-class, poetic grit.`;
+
+  return base + (smasEnabled ? smas : '') + (quebecois ? qc : '');
+}
+
+function buildUserPrompt(params) {
+  const parts = [];
+  if (params.genre) parts.push(`Genre & Style: ${params.genre}`);
+  if (params.bpm) parts.push(`BPM: ${params.bpm}`);
+  if (params.structure_preset) parts.push(`Structure: ${params.structure_preset}`);
+  if (params.tags?.length) parts.push(`Parameter tags: ${params.tags.join(', ')}`);
+  if (params.theme) parts.push(`Theme / Intention: ${params.theme}`);
+  if (params.lyrics_draft) parts.push(`Existing lyric draft:\n${params.lyrics_draft}`);
+  if (params.notes) parts.push(`Additional notes: ${params.notes}`);
+  parts.push(`\nReturn a JSON object with "lyrics" (string with [Section] tags) and "style_prompt" (string, <=1000 chars, comma-separated).`);
+  return parts.join('\n');
+}
+
+// Map UI model choice to InvokeLLM model id
+const MODEL_MAP = {
+  'gemini-3-1-pro': 'gemini_3_1_pro',
+  'gemini-3-flash': 'gemini_3_flash',
+  'gemini-3-1-flash-lite': 'gemini_3_flash'
+};
+
+Deno.serve(async (req) => {
+  try {
+    const base44 = createClientFromRequest(req);
+    const user = await base44.auth.me();
+    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+
+    const body = await req.json();
+    const { smas_enabled, quebecois, model, ...params } = body;
+
+    const systemPrompt = buildSystemPrompt({ smasEnabled: smas_enabled, quebecois });
+    const userPrompt = buildUserPrompt(params);
+
+    const result = await base44.integrations.Core.InvokeLLM({
+      prompt: `${systemPrompt}\n\n---\n\n${userPrompt}`,
+      model: MODEL_MAP[model] || 'gemini_3_flash',
+      response_json_schema: {
+        type: 'object',
+        properties: {
+          lyrics: { type: 'string' },
+          style_prompt: { type: 'string' },
+          persona_notes: {
+            type: 'object',
+            properties: {
+              batisseur: { type: 'string' },
+              langue: { type: 'string' },
+              frequence: { type: 'string' },
+              doditz: { type: 'string' }
+            }
+          }
+        },
+        required: ['lyrics', 'style_prompt']
+      }
+    });
+
+    return Response.json({ success: true, result });
+  } catch (error) {
+    return Response.json({ error: error.message }, { status: 500 });
+  }
+});
