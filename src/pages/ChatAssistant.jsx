@@ -147,6 +147,7 @@ export default function ChatAssistant() {
     setMessages(next);
     setInput('');
     setLoading(true);
+    scheduleSave(next);
 
     const prevAssistant = [...messages].reverse().find(m => m.role === 'assistant');
     if (prevAssistant && messages.some(m => m.role === 'user')) {
