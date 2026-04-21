@@ -8,7 +8,7 @@ import MemoryBank from './MemoryBank';
 import Dashboard from './Dashboard';
 
 export default function CompositorStudio() {
-  const [active, setActive] = useState('builder');
+  const [active, setActive] = useState('chat');
 
   return (
     <div className="h-screen w-screen flex bg-neon-bg text-neon-text overflow-hidden">
