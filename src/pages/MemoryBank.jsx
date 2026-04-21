@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { Trash2, Power, PowerOff, Brain, RefreshCw, Loader2 } from 'lucide-react';
+import ConfirmDialog from '@/components/haf/ConfirmDialog';
 
 const CAT_COLORS = {
   syntax: 'border-neon-green/60 text-neon-green',
@@ -16,10 +17,16 @@ const CAT_COLORS = {
 export default function MemoryBank() {
   const [rules, setRules] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [confirmDelete, setConfirmDelete] = useState(null);
 
   const load = async () => {
     setLoading(true);
-    const list = await base44.entities.MemoryRule.list('-priority', 200);
+    // Secured to current user only — entity RLS already enforces this server-side,
+    // but filtering by created_by makes intent explicit.
+    const me = await base44.auth.me().catch(() => null);
+    const list = me
+      ? await base44.entities.MemoryRule.filter({ created_by: me.email }, '-priority', 200)
+      : [];
     setRules(list);
     setLoading(false);
   };
@@ -110,7 +117,7 @@ export default function MemoryBank() {
                       {r.active ? <Power className="w-3.5 h-3.5" /> : <PowerOff className="w-3.5 h-3.5" />}
                     </button>
                     <button
-                      onClick={() => remove(r)}
+                      onClick={() => setConfirmDelete(r)}
                       className="h-7 w-7 flex items-center justify-center rounded-sm border border-transparent hover:border-neon-danger/60 text-neon-muted hover:text-neon-danger"
                       title="Delete"
                     >
@@ -123,6 +130,15 @@ export default function MemoryBank() {
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={!!confirmDelete}
+        onOpenChange={(o) => !o && setConfirmDelete(null)}
+        title="Delete Memory Rule?"
+        description={confirmDelete ? `"${confirmDelete.rule}" will be permanently removed.` : ''}
+        confirmLabel="DELETE"
+        onConfirm={() => confirmDelete && remove(confirmDelete)}
+      />
     </div>
   );
 }

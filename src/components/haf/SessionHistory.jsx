@@ -1,0 +1,118 @@
+import React, { useState } from 'react';
+import { Plus, MessageSquare, Pencil, Trash2, Check, X } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import ConfirmDialog from './ConfirmDialog';
+
+export default function SessionHistory({ sessions, activeId, onSelect, onNew, onRename, onDelete, loading }) {
+  const [editingId, setEditingId] = useState(null);
+  const [editValue, setEditValue] = useState('');
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+
+  const startEdit = (s) => {
+    setEditingId(s.id);
+    setEditValue(s.title);
+  };
+
+  const commitEdit = async () => {
+    if (editingId && editValue.trim()) {
+      await onRename(editingId, editValue.trim());
+    }
+    setEditingId(null);
+  };
+
+  return (
+    <div className="w-60 shrink-0 border-r border-neon-cyan/30 bg-neon-bg flex flex-col min-h-0">
+      <div className="p-3 border-b border-neon-cyan/30">
+        <button
+          onClick={onNew}
+          className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-sm text-[11px] font-mono tracking-wider border border-neon-green text-neon-green bg-neon-green/10 hover:bg-neon-green/20 neon-border-green"
+        >
+          <Plus className="w-3.5 h-3.5" /> NEW SESSION
+        </button>
+      </div>
+
+      <div className="px-3 py-2 text-[10px] font-mono text-neon-muted uppercase tracking-wider border-b border-neon-cyan/20">
+        ◈ HISTORY ({sessions.length})
+      </div>
+
+      <div className="flex-1 overflow-y-auto p-2 space-y-1">
+        {loading && <div className="text-[10px] font-mono text-neon-muted p-2">LOADING…</div>}
+        {!loading && sessions.length === 0 && (
+          <div className="text-[10px] font-mono text-neon-muted p-2">No sessions yet.</div>
+        )}
+        {sessions.map(s => {
+          const isActive = s.id === activeId;
+          const isEditing = s.id === editingId;
+          return (
+            <div
+              key={s.id}
+              className={cn(
+                'group rounded-sm border transition-all',
+                isActive
+                  ? 'bg-neon-surface border-neon-green/60 neon-glow-green'
+                  : 'border-transparent hover:border-neon-cyan/30 hover:bg-neon-surface/40'
+              )}
+            >
+              {isEditing ? (
+                <div className="flex items-center gap-1 p-1.5">
+                  <input
+                    autoFocus
+                    value={editValue}
+                    onChange={e => setEditValue(e.target.value)}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter') commitEdit();
+                      if (e.key === 'Escape') setEditingId(null);
+                    }}
+                    className="flex-1 bg-neon-bg border border-neon-cyan/40 rounded-sm px-2 py-1 text-[11px] font-mono text-neon-text focus:outline-none focus:border-neon-green"
+                  />
+                  <button onClick={commitEdit} className="p-1 text-neon-green hover:bg-neon-green/20 rounded-sm">
+                    <Check className="w-3 h-3" />
+                  </button>
+                  <button onClick={() => setEditingId(null)} className="p-1 text-neon-muted hover:bg-neon-bg rounded-sm">
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+              ) : (
+                <div className="flex items-center gap-1 p-1.5">
+                  <button
+                    onClick={() => onSelect(s.id)}
+                    className={cn(
+                      'flex-1 min-w-0 flex items-center gap-2 text-left px-2 py-1 text-[11px] font-mono truncate',
+                      isActive ? 'text-neon-green' : 'text-neon-text'
+                    )}
+                  >
+                    <MessageSquare className="w-3 h-3 shrink-0" />
+                    <span className="truncate">{s.title || 'Untitled'}</span>
+                  </button>
+                  <button
+                    onClick={() => startEdit(s)}
+                    className="p-1 text-neon-muted hover:text-neon-cyan opacity-0 group-hover:opacity-100 transition-opacity"
+                    title="Rename"
+                  >
+                    <Pencil className="w-3 h-3" />
+                  </button>
+                  <button
+                    onClick={() => setConfirmDeleteId(s.id)}
+                    className="p-1 text-neon-muted hover:text-neon-burn opacity-0 group-hover:opacity-100 transition-opacity"
+                    title="Delete"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      <ConfirmDialog
+        open={!!confirmDeleteId}
+        onOpenChange={(o) => !o && setConfirmDeleteId(null)}
+        title="Delete Session?"
+        description="This will permanently remove the session and all its messages. This action cannot be undone."
+        confirmLabel="DELETE"
+        onConfirm={() => { onDelete(confirmDeleteId); setConfirmDeleteId(null); }}
+      />
+    </div>
+  );
+}
