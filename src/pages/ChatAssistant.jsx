@@ -144,10 +144,11 @@ export default function ChatAssistant() {
     const text = input.trim();
     if (!text || loading) return;
     const next = [...messages, { role: 'user', content: text, timestamp: new Date().toISOString() }];
+    const isFirstUserMsg = !activeId && !messages.some(m => m.role === 'user');
     setMessages(next);
     setInput('');
     setLoading(true);
-    scheduleSave(next);
+    if (isFirstUserMsg) scheduleSave(next);
 
     const prevAssistant = [...messages].reverse().find(m => m.role === 'assistant');
     if (prevAssistant && messages.some(m => m.role === 'user')) {
