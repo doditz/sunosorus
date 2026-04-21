@@ -10,7 +10,7 @@ const GEMINI_MAP = {
 
 const DEEPSEEK_MODELS = ['deepseek-chat', 'deepseek-reasoner'];
 
-function buildSystemPrompt(smasEnabled) {
+function buildSystemPrompt(smasEnabled, memoryRules = []) {
   const base = `You are the Suno H.A.F. Compositor conversational assistant for the "Humans Are Failing" project.
 Help users refine lyrics, style prompts, and song structures for Suno v5.5.
 Be concise, musically literate, and opinionated.`;
@@ -24,7 +24,14 @@ NEURONAS µSMAS active — when generating or critiquing, think in 4 layers:
 - DODITZ.AI (synthesis)
 Label each layer briefly when relevant.`;
 
-  return base + (smasEnabled ? smas : '');
+  const memory = memoryRules.length ? `
+
+=== SPARSE MEMORY — HARD RULES LEARNED FROM USER CORRECTIONS ===
+These rules were earned the hard way. VIOLATING THEM = FAILURE. Obey them before any creative instinct:
+${memoryRules.map((r, i) => `${i + 1}. [${r.category}] ${r.rule}`).join('\n')}
+=== END SPARSE MEMORY ===` : '';
+
+  return base + (smasEnabled ? smas : '') + memory;
 }
 
 async function callDeepSeek({ model, system, messages }) {
@@ -70,7 +77,14 @@ Deno.serve(async (req) => {
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
     const { messages, model, smas_enabled } = await req.json();
-    const system = buildSystemPrompt(smas_enabled);
+
+    // Load active memory rules (top 20 by priority) for this user
+    const rules = await base44.entities.MemoryRule.filter(
+      { created_by: user.email, active: true },
+      '-priority',
+      20
+    );
+    const system = buildSystemPrompt(smas_enabled, rules || []);
 
     let content;
     if (DEEPSEEK_MODELS.includes(model)) {

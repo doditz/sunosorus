@@ -1,7 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
 // NEURONAS µSMAS system prompt builder
-function buildSystemPrompt({ smasEnabled, quebecois }) {
+function buildSystemPrompt({ smasEnabled, quebecois, memoryRules = [] }) {
   const base = `You are the Suno H.A.F. Compositor v5.5 prompt engine for the "Humans Are Failing" music project.
 You translate raw musical intention into Suno v5.5 API-compliant prompts (lyrics + style).
 
@@ -33,7 +33,14 @@ Lyrics MUST be authentic Québécois Joual — phonetic spelling (ex: "pis" not 
 Use earned Sacres contextually: tabarnak, câlisse, ostie, criss — not gratuitously.
 Register: street-level, working-class, poetic grit.`;
 
-  return base + (smasEnabled ? smas : '') + (quebecois ? qc : '');
+  const memory = memoryRules.length ? `
+
+=== SPARSE MEMORY — HARD RULES LEARNED FROM USER CORRECTIONS ===
+These rules were earned the hard way. VIOLATING THEM = FAILURE. Obey them before any creative instinct:
+${memoryRules.map((r, i) => `${i + 1}. [${r.category}] ${r.rule}`).join('\n')}
+=== END SPARSE MEMORY ===` : '';
+
+  return base + (smasEnabled ? smas : '') + (quebecois ? qc : '') + memory;
 }
 
 function buildUserPrompt(params) {
@@ -107,7 +114,12 @@ Deno.serve(async (req) => {
     const body = await req.json();
     const { smas_enabled, quebecois, model, ...params } = body;
 
-    const systemPrompt = buildSystemPrompt({ smasEnabled: smas_enabled, quebecois });
+    const rules = await base44.entities.MemoryRule.filter(
+      { created_by: user.email, active: true },
+      '-priority',
+      20
+    );
+    const systemPrompt = buildSystemPrompt({ smasEnabled: smas_enabled, quebecois, memoryRules: rules || [] });
     const userPrompt = buildUserPrompt(params);
 
     let result;

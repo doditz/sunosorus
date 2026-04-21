@@ -25,6 +25,15 @@ export default function ChatAssistant() {
     setMessages(next);
     setInput('');
     setLoading(true);
+    // Record any correction the user just made against the previous assistant turn (fire-and-forget)
+    const prevAssistant = [...messages].reverse().find(m => m.role === 'assistant');
+    if (prevAssistant && messages.some(m => m.role === 'user')) {
+      base44.functions.invoke('recordMemory', {
+        user_message: text,
+        assistant_message: prevAssistant.content
+      }).catch(() => {});
+    }
+
     try {
       const res = await base44.functions.invoke('chatStream', { messages: next, model, smas_enabled: smas });
       const content = res.data?.content || '(no response)';

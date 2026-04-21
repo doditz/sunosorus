@@ -1,0 +1,48 @@
+{
+  "name": "MemoryRule",
+  "type": "object",
+  "properties": {
+    "rule": {
+      "type": "string",
+      "description": "The hard rule / correction to always remember (imperative form)."
+    },
+    "context": {
+      "type": "string",
+      "description": "Short context: what mistake triggered this rule."
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "syntax",
+        "structure",
+        "lyrics",
+        "mix",
+        "style",
+        "persona",
+        "other"
+      ],
+      "default": "other"
+    },
+    "priority": {
+      "type": "number",
+      "default": 5,
+      "description": "1-10. Higher = injected first."
+    },
+    "active": {
+      "type": "boolean",
+      "default": true
+    },
+    "source_excerpt": {
+      "type": "string",
+      "description": "The user message excerpt that originated this rule."
+    },
+    "hit_count": {
+      "type": "number",
+      "default": 0,
+      "description": "How many times this rule has been reinforced."
+    }
+  },
+  "required": [
+    "rule"
+  ]
+}
