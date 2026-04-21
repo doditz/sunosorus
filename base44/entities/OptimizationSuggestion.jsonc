@@ -1,0 +1,59 @@
+{
+  "name": "OptimizationSuggestion",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "description": "Short headline of the suggestion."
+    },
+    "rationale": {
+      "type": "string",
+      "description": "Why the agent thinks this will improve outputs (cites patterns)."
+    },
+    "proposed_rule": {
+      "type": "string",
+      "description": "Imperative rule to add to sparse memory if accepted."
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "syntax",
+        "structure",
+        "lyrics",
+        "mix",
+        "style",
+        "persona",
+        "other"
+      ],
+      "default": "other"
+    },
+    "priority": {
+      "type": "number",
+      "default": 6
+    },
+    "scope_genre": {
+      "type": "string",
+      "description": "Genre this suggestion targets, if specific. Empty = global."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "accepted",
+        "rejected"
+      ],
+      "default": "pending"
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Short quotes or examples from the user's feedback history."
+    }
+  },
+  "required": [
+    "title",
+    "proposed_rule"
+  ]
+}

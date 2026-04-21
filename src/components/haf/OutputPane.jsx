@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Copy, Save, Loader2, Check } from 'lucide-react';
+import FeedbackBar from './FeedbackBar';
 
 function CopyBtn({ text }) {
   const [done, setDone] = useState(false);
@@ -18,7 +19,7 @@ function CopyBtn({ text }) {
   );
 }
 
-export default function OutputPane({ loading, result, onSave, saving }) {
+export default function OutputPane({ loading, result, onSave, saving, onRate }) {
   if (loading) {
     return (
       <div className="flex-1 flex items-center justify-center text-neon-cyan font-mono text-sm tracking-widest">
@@ -118,6 +119,8 @@ export default function OutputPane({ loading, result, onSave, saving }) {
           </div>
         </div>
       )}
+
+      {onRate && <FeedbackBar onRate={onRate} />}
 
       <Button
         onClick={onSave}

@@ -85,6 +85,21 @@ export default function PromptBuilder() {
     setSaving(false);
   };
 
+  const rate = async (rating) => {
+    if (!result) return;
+    try {
+      await base44.functions.invoke('recordPromptFeedback', {
+        genre, bpm, model, smas_enabled: smas, tags: allTags,
+        original_lyrics: result.lyrics,
+        original_style_prompt: result.style_prompt,
+        final_lyrics: result.lyrics,
+        final_style_prompt: result.style_prompt,
+        sparse_corrections_count: (result.corrections_applied || []).length,
+        rating
+      });
+    } catch (e) { console.error(e); }
+  };
+
   const inputCls = "w-full bg-neon-bg border border-neon-cyan/30 rounded-sm px-3 py-2 text-xs font-mono text-neon-text placeholder:text-neon-muted/60 focus:outline-none focus:border-neon-green";
 
   return (
@@ -164,7 +179,7 @@ export default function PromptBuilder() {
       </div>
 
       {/* Right pane — output */}
-      <OutputPane loading={loading} result={result} onSave={save} saving={saving} />
+      <OutputPane loading={loading} result={result} onSave={save} saving={saving} onRate={rate} />
     </div>
   );
 }

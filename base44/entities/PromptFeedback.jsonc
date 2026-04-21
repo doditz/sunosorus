@@ -1,0 +1,70 @@
+{
+  "name": "PromptFeedback",
+  "type": "object",
+  "properties": {
+    "saved_prompt_id": {
+      "type": "string",
+      "description": "ID of the SavedPrompt this feedback refers to (if saved)."
+    },
+    "genre": {
+      "type": "string",
+      "description": "Genre at generation time."
+    },
+    "bpm": {
+      "type": "number"
+    },
+    "model": {
+      "type": "string",
+      "description": "LLM model used."
+    },
+    "smas_enabled": {
+      "type": "boolean",
+      "default": false
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Parameter tags used at generation."
+    },
+    "original_lyrics": {
+      "type": "string"
+    },
+    "original_style_prompt": {
+      "type": "string"
+    },
+    "final_lyrics": {
+      "type": "string",
+      "description": "Lyrics after the user's manual override (if any)."
+    },
+    "final_style_prompt": {
+      "type": "string",
+      "description": "Style prompt after the user's manual override (if any)."
+    },
+    "override_magnitude": {
+      "type": "number",
+      "description": "0-1 similarity distance between original and final (auto-computed)."
+    },
+    "sparse_corrections_count": {
+      "type": "number",
+      "default": 0,
+      "description": "Number of sparse-memory auto-corrections applied at generation."
+    },
+    "rating": {
+      "type": "string",
+      "enum": [
+        "accepted",
+        "tweaked",
+        "rejected"
+      ],
+      "description": "User's qualitative verdict on the generation."
+    },
+    "notes": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "rating"
+  ]
+}
