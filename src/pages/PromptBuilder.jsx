@@ -9,6 +9,17 @@ import TagPicker from '@/components/haf/TagPicker';
 import AdvancedPanel from '@/components/haf/AdvancedPanel';
 import OutputPane from '@/components/haf/OutputPane';
 
+function Panel({ title, children }) {
+  return (
+    <div className="bg-neon-surface/60 border border-neon-cyan/40 rounded-sm p-4 space-y-3">
+      {title && (
+        <div className="text-[10px] uppercase tracking-widest text-neon-cyan font-mono">◈ {title}</div>
+      )}
+      {children}
+    </div>
+  );
+}
+
 export default function PromptBuilder() {
   const [model, setModel] = useState('gemini-3-1-pro');
   const [smas, setSmas] = useState(true);
@@ -74,65 +85,64 @@ export default function PromptBuilder() {
     setSaving(false);
   };
 
+  const inputCls = "w-full bg-neon-bg border border-neon-cyan/30 rounded-sm px-3 py-2 text-xs font-mono text-neon-text placeholder:text-neon-muted/60 focus:outline-none focus:border-neon-green";
+
   return (
     <div className="flex-1 flex min-h-0">
       {/* Left pane — controls */}
-      <div className="w-[480px] shrink-0 border-r border-zinc-800 overflow-y-auto p-4 space-y-4">
+      <div className="w-[480px] shrink-0 border-r border-neon-cyan/30 overflow-y-auto p-4 space-y-4 bg-neon-bg">
         <EngineConfig model={model} onModelChange={setModel} smas={smas} onSmasChange={setSmas} />
 
-        <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-4 space-y-3">
+        <Panel title="MACRO INPUTS">
           <div>
-            <label className="text-[11px] uppercase tracking-wider text-zinc-500 block mb-1">Genre & Style</label>
+            <label className="text-[10px] uppercase tracking-widest text-neon-muted font-mono block mb-1">› Genre &amp; Style</label>
             <input
               list="genres"
               value={genre}
               onChange={e => setGenre(e.target.value)}
               placeholder="e.g. Ska-punk, Djent progressive metal…"
-              className="w-full bg-zinc-950 border border-zinc-800 rounded px-3 py-2 text-sm text-zinc-200 placeholder:text-zinc-600"
+              className={inputCls}
             />
             <datalist id="genres">
               {GENRE_SUGGESTIONS.map(g => <option key={g} value={g} />)}
             </datalist>
           </div>
           <BpmSlider value={bpm} onChange={setBpm} />
-        </div>
+        </Panel>
 
-        <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-4 space-y-3">
+        <Panel title="INTENT">
           <div>
-            <label className="text-[11px] uppercase tracking-wider text-zinc-500 block mb-1">Theme / Intention</label>
+            <label className="text-[10px] uppercase tracking-widest text-neon-muted font-mono block mb-1">› Theme / Intention</label>
             <input
               value={theme}
               onChange={e => setTheme(e.target.value)}
               placeholder="What the song is about…"
-              className="w-full bg-zinc-950 border border-zinc-800 rounded px-3 py-2 text-sm text-zinc-200 placeholder:text-zinc-600"
+              className={inputCls}
             />
           </div>
           <div>
-            <label className="text-[11px] uppercase tracking-wider text-zinc-500 block mb-1">Lyric Draft (optional)</label>
+            <label className="text-[10px] uppercase tracking-widest text-neon-muted font-mono block mb-1">› Lyric Draft (optional)</label>
             <textarea
               value={lyricsDraft}
               onChange={e => setLyricsDraft(e.target.value)}
               rows={4}
               placeholder="Paste existing lines the engine should refine…"
-              className="w-full bg-zinc-950 border border-zinc-800 rounded px-3 py-2 text-sm text-zinc-200 placeholder:text-zinc-600"
+              className={inputCls}
             />
           </div>
-        </div>
+        </Panel>
 
-        <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-4">
-          <div className="text-xs uppercase tracking-wider text-zinc-400 mb-3">{TAG_GROUPS.tempo.label}</div>
+        <Panel title={TAG_GROUPS.tempo.label}>
           <TagPicker group={TAG_GROUPS.tempo} selected={tagState.tempo} onToggle={(t) => toggleTag('tempo', t)} />
-        </div>
+        </Panel>
 
-        <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-4">
-          <div className="text-xs uppercase tracking-wider text-zinc-400 mb-3">{TAG_GROUPS.vocals.label}</div>
+        <Panel title={TAG_GROUPS.vocals.label}>
           <TagPicker group={TAG_GROUPS.vocals} selected={tagState.vocals} onToggle={(t) => toggleTag('vocals', t)} />
-        </div>
+        </Panel>
 
-        <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-4">
-          <div className="text-xs uppercase tracking-wider text-zinc-400 mb-3">{TAG_GROUPS.instruments.label}</div>
+        <Panel title={TAG_GROUPS.instruments.label}>
           <TagPicker group={TAG_GROUPS.instruments} selected={tagState.instruments} onToggle={(t) => toggleTag('instruments', t)} />
-        </div>
+        </Panel>
 
         <AdvancedPanel
           structurePreset={structurePreset}
@@ -143,9 +153,13 @@ export default function PromptBuilder() {
           onToggleMixTag={toggleMix}
         />
 
-        <Button onClick={compose} disabled={loading} className="w-full bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-700 hover:to-orange-600 h-12 text-base font-bold tracking-wide">
+        <Button
+          onClick={compose}
+          disabled={loading}
+          className="w-full bg-neon-green/10 hover:bg-neon-green/20 text-neon-green border border-neon-green h-12 text-sm font-mono font-bold tracking-[0.25em] uppercase neon-border-green"
+        >
           {loading ? <Loader2 className="w-5 h-5 mr-2 animate-spin" /> : <Zap className="w-5 h-5 mr-2" />}
-          COMPOSE
+          ▶ COMPOSE
         </Button>
       </div>
 

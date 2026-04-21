@@ -1,42 +1,44 @@
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Copy, Save, Loader2, Check } from 'lucide-react';
-import { toast } from '@/components/ui/use-toast';
 
 function CopyBtn({ text }) {
   const [done, setDone] = useState(false);
   return (
-    <Button
-      size="sm"
-      variant="ghost"
-      className="text-zinc-400 hover:text-white h-7 px-2"
+    <button
+      className="text-neon-muted hover:text-neon-cyan h-7 px-2 rounded-sm border border-transparent hover:border-neon-cyan/40 transition-colors"
       onClick={() => {
         navigator.clipboard.writeText(text || '');
         setDone(true);
         setTimeout(() => setDone(false), 1500);
       }}
     >
-      {done ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-    </Button>
+      {done ? <Check className="w-3.5 h-3.5 text-neon-ok" /> : <Copy className="w-3.5 h-3.5" />}
+    </button>
   );
 }
 
 export default function OutputPane({ loading, result, onSave, saving }) {
   if (loading) {
     return (
-      <div className="flex-1 flex items-center justify-center text-zinc-500">
-        <Loader2 className="w-6 h-6 animate-spin mr-2" /> NEURONAS composing…
+      <div className="flex-1 flex items-center justify-center text-neon-cyan font-mono text-sm tracking-widest">
+        <Loader2 className="w-5 h-5 animate-spin mr-3 text-neon-green" />
+        <span className="neon-glow-cyan">▶ NEURONAS COMPOSING…</span>
       </div>
     );
   }
 
   if (!result) {
     return (
-      <div className="flex-1 flex items-center justify-center text-center p-8">
+      <div className="flex-1 flex items-center justify-center text-center p-8 scan-lines">
         <div>
-          <div className="text-zinc-600 text-6xl mb-4">⚡</div>
-          <div className="text-zinc-400 text-sm">Configure parameters on the left and hit <span className="text-orange-400 font-semibold">Compose</span>.</div>
-          <div className="text-zinc-600 text-xs mt-2">Your Suno v5.5 prompt will materialize here.</div>
+          <div className="text-neon-green text-7xl mb-4 font-mono animate-pulse-neon neon-glow-green">⚡</div>
+          <div className="text-neon-text text-sm font-mono tracking-wider">
+            AWAITING COMPOSITION DIRECTIVE
+          </div>
+          <div className="text-neon-muted text-[11px] font-mono mt-2 tracking-widest">
+            ─── CONFIGURE PARAMETERS · INITIATE COMPOSE ───
+          </div>
         </div>
       </div>
     );
@@ -45,41 +47,72 @@ export default function OutputPane({ loading, result, onSave, saving }) {
   const { lyrics, style_prompt, persona_notes } = result;
 
   return (
-    <div className="flex-1 overflow-y-auto p-6 space-y-4">
-      <div className="bg-zinc-900 border border-zinc-800 rounded-lg">
-        <div className="flex items-center justify-between px-4 py-2 border-b border-zinc-800">
-          <div className="text-xs uppercase tracking-wider text-zinc-400">Style Prompt</div>
+    <div className="flex-1 overflow-y-auto p-6 space-y-4 scan-lines">
+      <div className="bg-neon-surface/60 border border-neon-cyan/50 rounded-sm neon-border-cyan">
+        <div className="flex items-center justify-between px-4 py-2 border-b border-neon-cyan/30">
+          <div className="text-[10px] uppercase tracking-widest text-neon-cyan font-mono">◈ STYLE PROMPT</div>
           <div className="flex items-center gap-2">
-            <span className="text-[11px] text-zinc-500 tabular-nums">{style_prompt?.length || 0} / 1000</span>
+            <span className={`text-[10px] font-mono tabular-nums ${
+              style_prompt?.length > 1000 ? 'text-neon-burn' : 'text-neon-muted'
+            }`}>
+              {style_prompt?.length || 0} / 1000
+            </span>
             <CopyBtn text={style_prompt} />
           </div>
         </div>
-        <pre className="p-4 text-sm text-orange-100 whitespace-pre-wrap font-mono">{style_prompt}</pre>
+        <pre className="p-4 text-sm text-neon-green whitespace-pre-wrap font-mono neon-glow-green">{style_prompt}</pre>
       </div>
 
-      <div className="bg-zinc-900 border border-zinc-800 rounded-lg">
-        <div className="flex items-center justify-between px-4 py-2 border-b border-zinc-800">
-          <div className="text-xs uppercase tracking-wider text-zinc-400">Lyrics</div>
+      <div className="bg-neon-surface/60 border border-neon-cyan/40 rounded-sm">
+        <div className="flex items-center justify-between px-4 py-2 border-b border-neon-cyan/30">
+          <div className="text-[10px] uppercase tracking-widest text-neon-cyan font-mono">◉ LYRICS</div>
           <CopyBtn text={lyrics} />
         </div>
-        <pre className="p-4 text-sm text-zinc-200 whitespace-pre-wrap">{lyrics}</pre>
+        <pre className="p-4 text-sm text-neon-text whitespace-pre-wrap font-mono leading-relaxed">{lyrics}</pre>
       </div>
 
       {persona_notes && (
-        <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-4">
-          <div className="text-xs uppercase tracking-wider text-zinc-400 mb-2">µSMAS Persona Notes</div>
-          <div className="space-y-2 text-xs">
-            {persona_notes.batisseur && <div><span className="text-orange-400 font-semibold">LE BÂTISSEUR:</span> <span className="text-zinc-300">{persona_notes.batisseur}</span></div>}
-            {persona_notes.langue && <div><span className="text-orange-400 font-semibold">LA LANGUE:</span> <span className="text-zinc-300">{persona_notes.langue}</span></div>}
-            {persona_notes.frequence && <div><span className="text-orange-400 font-semibold">LA FRÉQUENCE:</span> <span className="text-zinc-300">{persona_notes.frequence}</span></div>}
-            {persona_notes.doditz && <div><span className="text-orange-400 font-semibold">DODITZ.AI:</span> <span className="text-zinc-300">{persona_notes.doditz}</span></div>}
+        <div className="bg-neon-surface/60 border border-neon-burn/40 rounded-sm p-4">
+          <div className="text-[10px] uppercase tracking-widest text-neon-burn font-mono mb-3 neon-glow-orange">
+            ⬡ µSMAS PERSONA DEBATE LOG
+          </div>
+          <div className="space-y-2 text-xs font-mono">
+            {persona_notes.batisseur && (
+              <div className="border-l-2 border-neon-cyan pl-3">
+                <span className="text-neon-cyan font-semibold">› LE BÂTISSEUR:</span>{' '}
+                <span className="text-neon-text">{persona_notes.batisseur}</span>
+              </div>
+            )}
+            {persona_notes.langue && (
+              <div className="border-l-2 border-neon-warm pl-3">
+                <span className="text-neon-warm font-semibold">› LA LANGUE:</span>{' '}
+                <span className="text-neon-text">{persona_notes.langue}</span>
+              </div>
+            )}
+            {persona_notes.frequence && (
+              <div className="border-l-2 border-neon-green pl-3">
+                <span className="text-neon-green font-semibold">› LA FRÉQUENCE:</span>{' '}
+                <span className="text-neon-text">{persona_notes.frequence}</span>
+              </div>
+            )}
+            {persona_notes.doditz && (
+              <div className="border-l-2 border-neon-burn pl-3">
+                <span className="text-neon-burn font-semibold">› DODITZ.AI:</span>{' '}
+                <span className="text-neon-text">{persona_notes.doditz}</span>
+              </div>
+            )}
           </div>
         </div>
       )}
 
-      <Button onClick={onSave} disabled={saving} className="w-full bg-orange-600 hover:bg-orange-700">
+      <Button
+        onClick={onSave}
+        disabled={saving}
+        className="w-full bg-neon-warm/20 hover:bg-neon-warm/30 text-neon-warm border border-neon-warm font-mono tracking-widest uppercase text-xs h-11 neon-border-green"
+        style={{ boxShadow: '0 0 12px rgba(255, 165, 0, 0.3)' }}
+      >
         {saving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
-        Save Prompt
+        ◉ COMMIT TO ARCHIVE
       </Button>
     </div>
   );

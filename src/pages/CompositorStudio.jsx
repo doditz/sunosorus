@@ -9,7 +9,7 @@ export default function CompositorStudio() {
   const [active, setActive] = useState('builder');
 
   return (
-    <div className="h-screen w-screen flex bg-black text-zinc-100 overflow-hidden">
+    <div className="h-screen w-screen flex bg-neon-bg text-neon-text overflow-hidden">
       <Sidebar active={active} onChange={setActive} />
       <main className="flex-1 flex flex-col min-w-0">
         {active === 'chat' && <ChatAssistant />}

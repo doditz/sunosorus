@@ -24,29 +24,36 @@ export default function SavedPrompts() {
   };
 
   return (
-    <div className="flex-1 flex min-h-0">
-      <div className="w-96 shrink-0 border-r border-zinc-800 overflow-y-auto">
-        <div className="p-4 border-b border-zinc-800">
-          <h2 className="text-white font-bold flex items-center gap-2"><Music className="w-4 h-4" /> Saved Prompts</h2>
-          <p className="text-xs text-zinc-500 mt-1">{items.length} saved</p>
+    <div className="flex-1 flex min-h-0 bg-neon-bg">
+      <div className="w-96 shrink-0 border-r border-neon-cyan/30 overflow-y-auto">
+        <div className="p-4 border-b border-neon-cyan/30">
+          <h2 className="text-neon-cyan font-mono font-bold flex items-center gap-2 tracking-widest neon-glow-cyan">
+            <Music className="w-4 h-4" /> ◉ ARCHIVE
+          </h2>
+          <p className="text-[10px] text-neon-muted mt-1 font-mono tracking-wider">{items.length} COMPOSITIONS STORED</p>
         </div>
         {loading ? (
-          <div className="p-8 flex justify-center"><Loader2 className="w-5 h-5 animate-spin text-zinc-500" /></div>
+          <div className="p-8 flex justify-center"><Loader2 className="w-5 h-5 animate-spin text-neon-cyan" /></div>
         ) : items.length === 0 ? (
-          <div className="p-8 text-center text-sm text-zinc-500">No prompts saved yet.</div>
+          <div className="p-8 text-center text-xs font-mono text-neon-muted tracking-widest">─── EMPTY ARCHIVE ───</div>
         ) : (
-          <div className="divide-y divide-zinc-800">
+          <div className="divide-y divide-neon-cyan/20">
             {items.map(p => (
               <button
                 key={p.id}
                 onClick={() => setSelected(p)}
-                className={`w-full text-left p-3 hover:bg-zinc-900 transition-colors ${selected?.id === p.id ? 'bg-zinc-900' : ''}`}
+                className={`w-full text-left p-3 transition-colors border-l-2 ${
+                  selected?.id === p.id
+                    ? 'bg-neon-surface/60 border-l-neon-green'
+                    : 'border-l-transparent hover:bg-neon-surface/30 hover:border-l-neon-cyan/40'
+                }`}
               >
-                <div className="text-sm text-zinc-200 font-medium truncate">{p.title}</div>
-                <div className="text-[11px] text-zinc-500 flex items-center gap-2 mt-0.5">
+                <div className="text-sm text-neon-text font-mono truncate">{p.title}</div>
+                <div className="text-[10px] text-neon-muted flex items-center gap-2 mt-0.5 font-mono tracking-wider">
                   {p.genre && <span>{p.genre}</span>}
-                  {p.bpm && <span>· {p.bpm} BPM</span>}
-                  {p.quebecois_mode && <span className="text-orange-400">· QC</span>}
+                  {p.bpm && <span className="text-neon-green">· {p.bpm} BPM</span>}
+                  {p.quebecois_mode && <span className="text-neon-burn">· QC</span>}
+                  {p.smas_enabled && <span className="text-neon-cyan">· µSMAS</span>}
                 </div>
               </button>
             ))}
@@ -54,53 +61,72 @@ export default function SavedPrompts() {
         )}
       </div>
 
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 overflow-y-auto scan-lines">
         {!selected ? (
-          <div className="h-full flex items-center justify-center text-zinc-500 text-sm">Select a prompt to view</div>
+          <div className="h-full flex items-center justify-center text-xs font-mono text-neon-muted tracking-widest">
+            ─── SELECT COMPOSITION TO DECODE ───
+          </div>
         ) : (
           <div className="p-6 space-y-4">
             <div className="flex items-start justify-between">
               <div>
-                <h3 className="text-xl text-white font-bold">{selected.title}</h3>
-                <div className="text-xs text-zinc-500 mt-1">
+                <h3 className="text-xl text-neon-green font-mono font-bold neon-glow-green">{selected.title}</h3>
+                <div className="text-[10px] text-neon-muted mt-1 font-mono tracking-wider">
                   {selected.genre} · {selected.bpm} BPM · {selected.model}
-                  {selected.smas_enabled && ' · µSMAS'}
-                  {selected.quebecois_mode && ' · Joual'}
+                  {selected.smas_enabled && <span className="text-neon-cyan"> · µSMAS</span>}
+                  {selected.quebecois_mode && <span className="text-neon-burn"> · JOUAL</span>}
                 </div>
               </div>
-              <Button variant="ghost" size="sm" onClick={() => del(selected.id)} className="text-red-400 hover:text-red-300 hover:bg-red-950/30">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => del(selected.id)}
+                className="text-neon-danger hover:text-red-400 hover:bg-neon-danger/10 border border-transparent hover:border-neon-danger/40"
+              >
                 <Trash2 className="w-4 h-4" />
               </Button>
             </div>
 
-            <div className="bg-zinc-900 border border-zinc-800 rounded-lg">
-              <div className="flex items-center justify-between px-4 py-2 border-b border-zinc-800">
-                <span className="text-xs uppercase tracking-wider text-zinc-400">Style Prompt</span>
-                <Button size="sm" variant="ghost" className="h-7 text-zinc-400" onClick={() => navigator.clipboard.writeText(selected.style_prompt)}>
+            <div className="bg-neon-surface/60 border border-neon-cyan/50 rounded-sm neon-border-cyan">
+              <div className="flex items-center justify-between px-4 py-2 border-b border-neon-cyan/30">
+                <span className="text-[10px] uppercase tracking-widest text-neon-cyan font-mono">◈ STYLE PROMPT</span>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 text-neon-muted hover:text-neon-cyan"
+                  onClick={() => navigator.clipboard.writeText(selected.style_prompt)}
+                >
                   <Copy className="w-3.5 h-3.5" />
                 </Button>
               </div>
-              <pre className="p-4 text-sm text-orange-100 whitespace-pre-wrap font-mono">{selected.style_prompt}</pre>
+              <pre className="p-4 text-sm text-neon-green whitespace-pre-wrap font-mono neon-glow-green">{selected.style_prompt}</pre>
             </div>
 
             {selected.lyrics && (
-              <div className="bg-zinc-900 border border-zinc-800 rounded-lg">
-                <div className="flex items-center justify-between px-4 py-2 border-b border-zinc-800">
-                  <span className="text-xs uppercase tracking-wider text-zinc-400">Lyrics</span>
-                  <Button size="sm" variant="ghost" className="h-7 text-zinc-400" onClick={() => navigator.clipboard.writeText(selected.lyrics)}>
+              <div className="bg-neon-surface/60 border border-neon-cyan/40 rounded-sm">
+                <div className="flex items-center justify-between px-4 py-2 border-b border-neon-cyan/30">
+                  <span className="text-[10px] uppercase tracking-widest text-neon-cyan font-mono">◉ LYRICS</span>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 text-neon-muted hover:text-neon-cyan"
+                    onClick={() => navigator.clipboard.writeText(selected.lyrics)}
+                  >
                     <Copy className="w-3.5 h-3.5" />
                   </Button>
                 </div>
-                <pre className="p-4 text-sm text-zinc-200 whitespace-pre-wrap">{selected.lyrics}</pre>
+                <pre className="p-4 text-sm text-neon-text whitespace-pre-wrap font-mono leading-relaxed">{selected.lyrics}</pre>
               </div>
             )}
 
             {selected.tags?.length > 0 && (
               <div>
-                <div className="text-xs uppercase tracking-wider text-zinc-400 mb-2">Tags</div>
+                <div className="text-[10px] uppercase tracking-widest text-neon-muted font-mono mb-2">› TAGS</div>
                 <div className="flex flex-wrap gap-1.5">
                   {selected.tags.map((t, i) => (
-                    <span key={i} className="text-xs px-2 py-0.5 rounded bg-zinc-800 border border-zinc-700 text-zinc-300">{t}</span>
+                    <span key={i} className="text-[11px] font-mono px-2 py-0.5 rounded-sm bg-neon-surface/60 border border-neon-cyan/30 text-neon-cyan">
+                      {t}
+                    </span>
                   ))}
                 </div>
               </div>

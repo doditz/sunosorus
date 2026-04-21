@@ -3,26 +3,31 @@ import { MessageSquare, Sliders, Bookmark, BookOpen, Zap } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const NAV = [
-  { id: 'chat', label: 'Chat Assistant', icon: MessageSquare },
-  { id: 'builder', label: 'Prompt Builder', icon: Sliders },
-  { id: 'saved', label: 'Saved Prompts', icon: Bookmark },
-  { id: 'guide', label: 'Reference Guide', icon: BookOpen },
+  { id: 'chat', label: 'CHAT ASSISTANT', icon: MessageSquare, sym: '▶' },
+  { id: 'builder', label: 'PROMPT BUILDER', icon: Sliders, sym: '◈' },
+  { id: 'saved', label: 'SAVED PROMPTS', icon: Bookmark, sym: '◉' },
+  { id: 'guide', label: 'REFERENCE GUIDE', icon: BookOpen, sym: '⬡' },
 ];
 
 export default function Sidebar({ active, onChange }) {
   return (
-    <aside className="w-60 shrink-0 bg-zinc-950 border-r border-zinc-800 flex flex-col">
-      <div className="p-4 border-b border-zinc-800">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded bg-gradient-to-br from-red-600 to-orange-500 flex items-center justify-center">
-            <Zap className="w-4 h-4 text-white" />
+    <aside className="w-64 shrink-0 bg-neon-bg border-r border-neon-cyan/30 flex flex-col scan-lines">
+      <div className="p-4 border-b border-neon-cyan/30">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-sm bg-neon-surface border border-neon-green flex items-center justify-center neon-border-green">
+            <Zap className="w-4 h-4 text-neon-green" />
           </div>
           <div>
-            <div className="text-white font-bold text-sm tracking-wider">H.A.F.</div>
-            <div className="text-zinc-500 text-[10px] uppercase">Compositor v5.5</div>
+            <div className="text-neon-green font-mono font-bold text-sm tracking-[0.2em] neon-glow-green">H.A.F.</div>
+            <div className="text-neon-muted text-[10px] font-mono uppercase tracking-widest">Compositor v5.5</div>
           </div>
         </div>
       </div>
+
+      <div className="px-4 py-3 border-b border-neon-cyan/20">
+        <div className="text-[10px] font-mono text-neon-muted uppercase tracking-wider">◈ Modules</div>
+      </div>
+
       <nav className="flex-1 p-2 space-y-1">
         {NAV.map(item => {
           const Icon = item.icon;
@@ -32,20 +37,26 @@ export default function Sidebar({ active, onChange }) {
               key={item.id}
               onClick={() => onChange(item.id)}
               className={cn(
-                'w-full flex items-center gap-3 px-3 py-2 rounded text-sm transition-colors',
+                'w-full flex items-center gap-3 px-3 py-2.5 rounded-sm text-xs font-mono tracking-wider transition-all border',
                 isActive
-                  ? 'bg-zinc-800 text-white'
-                  : 'text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200'
+                  ? 'bg-neon-surface text-neon-green border-neon-green/60 neon-glow-green'
+                  : 'text-neon-muted hover:text-neon-cyan border-transparent hover:border-neon-cyan/30 hover:bg-neon-surface/50'
               )}
             >
-              <Icon className="w-4 h-4" />
+              <span className={cn('text-[10px]', isActive ? 'text-neon-green' : 'text-neon-muted')}>{item.sym}</span>
+              <Icon className="w-3.5 h-3.5" />
               {item.label}
             </button>
           );
         })}
       </nav>
-      <div className="p-3 border-t border-zinc-800 text-[10px] text-zinc-600">
-        NEURONAS µSMAS engine · Suno v5.5
+
+      <div className="p-3 border-t border-neon-cyan/30 space-y-1">
+        <div className="flex items-center gap-2 text-[10px] font-mono text-neon-cyan">
+          <span className="w-1.5 h-1.5 rounded-full bg-neon-green animate-pulse-neon"></span>
+          NEURONAS µSMAS · ONLINE
+        </div>
+        <div className="text-[9px] font-mono text-neon-muted">SUNO v5.5 · QUANTUM LINK</div>
       </div>
     </aside>
   );
