@@ -1,6 +1,8 @@
 // Static data banks for the Prompt Builder
 
 export const MODELS = [
+  { id: 'claude-opus-4-7', label: 'Claude Opus 4.7 (Max Reasoning)' },
+  { id: 'claude-sonnet-4-6', label: 'Claude Sonnet 4.6' },
   { id: 'gemini-3-1-pro', label: 'Gemini 3.1 Pro (High Thinking)' },
   { id: 'gemini-3-flash', label: 'Gemini 3 Flash' },
   { id: 'gemini-3-1-flash-lite', label: 'Gemini 3.1 Flash Lite' },

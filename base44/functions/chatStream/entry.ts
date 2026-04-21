@@ -3,7 +3,9 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 const GEMINI_MAP = {
   'gemini-3-1-pro': 'gemini_3_1_pro',
   'gemini-3-flash': 'gemini_3_flash',
-  'gemini-3-1-flash-lite': 'gemini_3_flash'
+  'gemini-3-1-flash-lite': 'gemini_3_flash',
+  'claude-opus-4-7': 'claude_opus_4_7',
+  'claude-sonnet-4-6': 'claude_sonnet_4_6'
 };
 
 const DEEPSEEK_MODELS = ['deepseek-chat', 'deepseek-reasoner'];
