@@ -1,10 +1,12 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
-const MODEL_MAP = {
+const GEMINI_MAP = {
   'gemini-3-1-pro': 'gemini_3_1_pro',
   'gemini-3-flash': 'gemini_3_flash',
   'gemini-3-1-flash-lite': 'gemini_3_flash'
 };
+
+const DEEPSEEK_MODELS = ['deepseek-chat', 'deepseek-reasoner'];
 
 function buildSystemPrompt(smasEnabled) {
   const base = `You are the Suno H.A.F. Compositor conversational assistant for the "Humans Are Failing" project.
@@ -23,6 +25,42 @@ Label each layer briefly when relevant.`;
   return base + (smasEnabled ? smas : '');
 }
 
+async function callDeepSeek({ model, system, messages }) {
+  const apiKey = Deno.env.get('DEEEPSEEK_API_KEY');
+  if (!apiKey) throw new Error('DEEEPSEEK_API_KEY secret is not set');
+
+  const payload = [
+    { role: 'system', content: system },
+    ...(messages || []).map(m => ({
+      role: m.role === 'assistant' ? 'assistant' : 'user',
+      content: m.content
+    }))
+  ];
+
+  const response = await fetch('https://api.deepseek.com/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${apiKey}`
+    },
+    body: JSON.stringify({
+      model,
+      messages: payload,
+      max_tokens: 4096,
+      temperature: 0.7,
+      stream: false
+    })
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`DeepSeek API ${response.status}: ${errorText}`);
+  }
+
+  const data = await response.json();
+  return data.choices?.[0]?.message?.content || '';
+}
+
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
@@ -30,18 +68,22 @@ Deno.serve(async (req) => {
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
     const { messages, model, smas_enabled } = await req.json();
-
     const system = buildSystemPrompt(smas_enabled);
-    const history = (messages || [])
-      .map(m => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content}`)
-      .join('\n\n');
 
-    const response = await base44.integrations.Core.InvokeLLM({
-      prompt: `${system}\n\n---\n\n${history}\n\nAssistant:`,
-      model: MODEL_MAP[model] || 'gemini_3_flash'
-    });
+    let content;
+    if (DEEPSEEK_MODELS.includes(model)) {
+      content = await callDeepSeek({ model, system, messages });
+    } else {
+      const history = (messages || [])
+        .map(m => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content}`)
+        .join('\n\n');
+      content = await base44.integrations.Core.InvokeLLM({
+        prompt: `${system}\n\n---\n\n${history}\n\nAssistant:`,
+        model: GEMINI_MAP[model] || 'gemini_3_flash'
+      });
+    }
 
-    return Response.json({ success: true, content: response });
+    return Response.json({ success: true, content });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }

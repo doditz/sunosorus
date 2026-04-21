@@ -45,16 +45,56 @@ function buildUserPrompt(params) {
   if (params.theme) parts.push(`Theme / Intention: ${params.theme}`);
   if (params.lyrics_draft) parts.push(`Existing lyric draft:\n${params.lyrics_draft}`);
   if (params.notes) parts.push(`Additional notes: ${params.notes}`);
-  parts.push(`\nReturn a JSON object with "lyrics" (string with [Section] tags) and "style_prompt" (string, <=1000 chars, comma-separated).`);
+  parts.push(`\nReturn a JSON object with "lyrics" (string with [Section] tags) and "style_prompt" (string, <=1000 chars, comma-separated). Optionally include "persona_notes" with keys "batisseur", "langue", "frequence", "doditz".`);
   return parts.join('\n');
 }
 
-// Map UI model choice to InvokeLLM model id
-const MODEL_MAP = {
+// Map UI model choice to InvokeLLM model id (for Gemini path)
+const GEMINI_MAP = {
   'gemini-3-1-pro': 'gemini_3_1_pro',
   'gemini-3-flash': 'gemini_3_flash',
   'gemini-3-1-flash-lite': 'gemini_3_flash'
 };
+
+const DEEPSEEK_MODELS = ['deepseek-chat', 'deepseek-reasoner'];
+
+async function callDeepSeek({ model, systemPrompt, userPrompt }) {
+  const apiKey = Deno.env.get('DEEEPSEEK_API_KEY');
+  if (!apiKey) throw new Error('DEEEPSEEK_API_KEY secret is not set');
+
+  const response = await fetch('https://api.deepseek.com/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${apiKey}`
+    },
+    body: JSON.stringify({
+      model,
+      messages: [
+        { role: 'system', content: systemPrompt + '\n\nReturn ONLY valid JSON, no markdown fences.' },
+        { role: 'user', content: userPrompt }
+      ],
+      max_tokens: 4096,
+      temperature: 0.8,
+      response_format: { type: 'json_object' }
+    })
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`DeepSeek API ${response.status}: ${errorText}`);
+  }
+
+  const data = await response.json();
+  const content = data.choices?.[0]?.message?.content || '{}';
+  // Strip optional ```json fences just in case
+  const cleaned = content.replace(/^```(?:json)?\s*|\s*```$/g, '').trim();
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    return { lyrics: '', style_prompt: cleaned };
+  }
+}
 
 Deno.serve(async (req) => {
   try {
@@ -68,27 +108,32 @@ Deno.serve(async (req) => {
     const systemPrompt = buildSystemPrompt({ smasEnabled: smas_enabled, quebecois });
     const userPrompt = buildUserPrompt(params);
 
-    const result = await base44.integrations.Core.InvokeLLM({
-      prompt: `${systemPrompt}\n\n---\n\n${userPrompt}`,
-      model: MODEL_MAP[model] || 'gemini_3_flash',
-      response_json_schema: {
-        type: 'object',
-        properties: {
-          lyrics: { type: 'string' },
-          style_prompt: { type: 'string' },
-          persona_notes: {
-            type: 'object',
-            properties: {
-              batisseur: { type: 'string' },
-              langue: { type: 'string' },
-              frequence: { type: 'string' },
-              doditz: { type: 'string' }
+    let result;
+    if (DEEPSEEK_MODELS.includes(model)) {
+      result = await callDeepSeek({ model, systemPrompt, userPrompt });
+    } else {
+      result = await base44.integrations.Core.InvokeLLM({
+        prompt: `${systemPrompt}\n\n---\n\n${userPrompt}`,
+        model: GEMINI_MAP[model] || 'gemini_3_flash',
+        response_json_schema: {
+          type: 'object',
+          properties: {
+            lyrics: { type: 'string' },
+            style_prompt: { type: 'string' },
+            persona_notes: {
+              type: 'object',
+              properties: {
+                batisseur: { type: 'string' },
+                langue: { type: 'string' },
+                frequence: { type: 'string' },
+                doditz: { type: 'string' }
+              }
             }
-          }
-        },
-        required: ['lyrics', 'style_prompt']
-      }
-    });
+          },
+          required: ['lyrics', 'style_prompt']
+        }
+      });
+    }
 
     return Response.json({ success: true, result });
   } catch (error) {
