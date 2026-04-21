@@ -169,14 +169,25 @@ Do NOT change musical intent. ONLY apply mechanical corrections.
 ${rulesBlock}
 === END RULES ===
 
-SUNO v5.5 BASELINE:
-- style_prompt: <= 1000 chars, comma-separated descriptors, no sentences.
-- lyrics: anything outside [brackets] gets SUNG. Instrumental cues = bracketed tags only, no parentheses or prose.
-- Atomic tag syntax: [Tag1][Tag2][Tag3], never pack multiple concepts in one tag.
-- For [Instrumental] tracks: lyrics = bracketed tags ONLY.
+=== SUNO v5.5 COPY-PASTE FORMAT — ABSOLUTE LAW ===
+The user will literally copy-paste these two fields into Suno. Suno WILL SING anything that is not a bracketed tag inside the lyrics field.
+Therefore:
+
+1. style_prompt field:
+   - Pure comma-separated descriptors. <= 1000 chars.
+   - NO sentences, NO commentary, NO "Note:", NO explanations, NO quotes, NO markdown, NO code fences.
+   - Just: descriptor, descriptor, descriptor, BPM, mood, instruments.
+
+2. lyrics field:
+   - For INSTRUMENTAL tracks: ONLY atomic bracketed tags back-to-back. Example: [Intro][Solo Cornet][Distant][Dry]\\n[Drop][Street Beat][Snare Drums][Polyrhythm]
+   - For VOCAL tracks: allowed content is EITHER bracketed section tags (e.g. [Verse], [Chorus]) OR sung lyric lines. Nothing else.
+   - FORBIDDEN EVERYWHERE in lyrics: parentheses "( )", stage directions in prose, operator notes, "Note:", "Copy this", "Paste this", asterisks for emphasis, markdown, explanations, any text meta-commenting on the prompt itself.
+   - Tag syntax MUST be atomic: [Tag1][Tag2][Tag3]. Never pack multiple concepts in one tag like [Tag with lots of stuff].
+   - If you have meta-commentary or operator notes, DROP them entirely from both fields — they belong outside the copy-paste boxes, not inside.
 
 === USER CONTEXT ===
 Genre: ${params.genre || '-'} | BPM: ${params.bpm || '-'} | Theme: ${params.theme || '-'}
+Instrumental only: ${params.theme && /instrumental/i.test(params.theme) ? 'YES' : 'infer from tags'}
 
 === DRAFT lyrics ===
 ${result.lyrics || '(empty)'}
@@ -184,7 +195,7 @@ ${result.lyrics || '(empty)'}
 === DRAFT style_prompt ===
 ${result.style_prompt || '(empty)'}
 
-Return corrected lyrics + style_prompt and a brief corrections_applied list.`,
+Return ONLY the clean copy-paste-ready lyrics + style_prompt, plus a brief corrections_applied list (the list itself can describe what was stripped/rewritten).`,
           model: 'gemini_3_flash',
           response_json_schema: {
             type: 'object',
@@ -200,6 +211,34 @@ Return corrected lyrics + style_prompt and a brief corrections_applied list.`,
         if (corrected?.lyrics) result.lyrics = corrected.lyrics;
         if (corrected?.style_prompt) result.style_prompt = corrected.style_prompt;
         corrections_applied = corrected?.corrections_applied || [];
+
+        // Deterministic safety net — strip anything Suno would sing by accident.
+        // style_prompt: no code fences, no markdown bold/italic, no trailing notes after "Note:" / "Operator:"
+        if (result.style_prompt) {
+          result.style_prompt = result.style_prompt
+            .replace(/```[\s\S]*?```/g, '')
+            .replace(/\*\*|__|\*|_/g, '')
+            .replace(/^(Note|Operator.?s? note|Copy this|Paste this)\s*:.*$/gim, '')
+            .trim();
+        }
+        // lyrics: drop code fences, markdown emphasis, parenthetical stage directions,
+        // and any line that is pure prose commentary (no [brackets] and not a lyric line preceded by a section tag).
+        if (result.lyrics) {
+          let lyr = result.lyrics
+            .replace(/```[\s\S]*?```/g, (m) => m.replace(/```(?:text|lyrics)?/gi, '').replace(/```/g, ''))
+            .replace(/\*\*|__|\*|_/g, '')
+            .replace(/\([^)]*\)/g, ''); // kill all parenthetical stage directions
+
+          // Remove meta-commentary lines (operator notes, copy/paste instructions, explanations)
+          lyr = lyr
+            .split('\n')
+            .filter(line => !/^\s*(Note|Operator.?s? note|Copy this|Paste this|Rien d.autre|Si Suno|This is|Here is)\b/i.test(line))
+            .join('\n')
+            .replace(/\n{3,}/g, '\n\n')
+            .trim();
+
+          result.lyrics = lyr;
+        }
       } catch (correctionErr) {
         // Correction is best-effort — don't fail the whole generation.
         console.error('Correction pass failed:', correctionErr.message);
