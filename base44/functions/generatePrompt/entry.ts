@@ -149,7 +149,68 @@ Deno.serve(async (req) => {
       });
     }
 
-    return Response.json({ success: true, result });
+    // === Internal correction pass ===
+    // Rewrite the Suno prompt using Base44's internal LLM + user's sparse memory rules.
+    // This runs regardless of which model generated the draft, so DeepSeek/Claude/Gemini
+    // outputs all get normalized through the same correction engine.
+    let corrections_applied = [];
+    if (rules && rules.length > 0) {
+      try {
+        const rulesBlock = rules
+          .map((r, i) => `${i + 1}. [${r.category}|P${r.priority || 5}] ${r.rule}${r.context ? ` (because: ${r.context})` : ''}`)
+          .join('\n');
+
+        const corrected = await base44.integrations.Core.InvokeLLM({
+          prompt: `You are the SUNO PROMPT CORRECTION ENGINE.
+Rewrite the Suno v5.5 prompt below to strictly comply with the user's learned hard rules.
+Do NOT change musical intent. ONLY apply mechanical corrections.
+
+=== HARD RULES (violating = failure) ===
+${rulesBlock}
+=== END RULES ===
+
+SUNO v5.5 BASELINE:
+- style_prompt: <= 1000 chars, comma-separated descriptors, no sentences.
+- lyrics: anything outside [brackets] gets SUNG. Instrumental cues = bracketed tags only, no parentheses or prose.
+- Atomic tag syntax: [Tag1][Tag2][Tag3], never pack multiple concepts in one tag.
+- For [Instrumental] tracks: lyrics = bracketed tags ONLY.
+
+=== USER CONTEXT ===
+Genre: ${params.genre || '-'} | BPM: ${params.bpm || '-'} | Theme: ${params.theme || '-'}
+
+=== DRAFT lyrics ===
+${result.lyrics || '(empty)'}
+
+=== DRAFT style_prompt ===
+${result.style_prompt || '(empty)'}
+
+Return corrected lyrics + style_prompt and a brief corrections_applied list.`,
+          model: 'gemini_3_flash',
+          response_json_schema: {
+            type: 'object',
+            properties: {
+              lyrics: { type: 'string' },
+              style_prompt: { type: 'string' },
+              corrections_applied: { type: 'array', items: { type: 'string' } }
+            },
+            required: ['lyrics', 'style_prompt']
+          }
+        });
+
+        if (corrected?.lyrics) result.lyrics = corrected.lyrics;
+        if (corrected?.style_prompt) result.style_prompt = corrected.style_prompt;
+        corrections_applied = corrected?.corrections_applied || [];
+      } catch (correctionErr) {
+        // Correction is best-effort — don't fail the whole generation.
+        console.error('Correction pass failed:', correctionErr.message);
+      }
+    }
+
+    return Response.json({
+      success: true,
+      result: { ...result, corrections_applied },
+      rules_applied: rules?.length || 0
+    });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }
