@@ -5,6 +5,7 @@ import { Send, Loader2, Users, Brain, Save, Download, Check } from 'lucide-react
 import { MODELS } from '@/lib/haf-data';
 import SessionHistory from '@/components/haf/SessionHistory';
 import ContextMeter from '@/components/haf/ContextMeter';
+import ChatMessage from '@/components/haf/ChatMessage';
 
 const GREETING = {
   role: 'assistant',
@@ -246,16 +247,7 @@ export default function ChatAssistant() {
         {/* Messages */}
         <div ref={scrollRef} className="flex-1 overflow-y-auto p-6 space-y-4 scan-lines">
           {messages.map((m, i) => (
-            <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-              <div className={`max-w-[75%] rounded-sm px-4 py-2.5 text-sm font-mono whitespace-pre-wrap border ${
-                m.role === 'user'
-                  ? 'bg-neon-warm/10 border-neon-warm/60 text-neon-warm'
-                  : 'bg-neon-surface/60 border-neon-cyan/40 text-neon-text'
-              }`}>
-                {m.role === 'assistant' && <div className="text-[9px] text-neon-cyan mb-1 tracking-widest">▶ NEURONAS</div>}
-                {m.content}
-              </div>
-            </div>
+            <ChatMessage key={i} message={m} />
           ))}
           {loading && (
             <div className="flex justify-start">

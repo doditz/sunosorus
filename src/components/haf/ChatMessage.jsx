@@ -1,0 +1,77 @@
+import React from 'react';
+import CopyBox from './CopyBox';
+
+/**
+ * Parses an assistant message and renders:
+ *  - prose text as-is (whitespace preserved)
+ *  - ```fenced blocks``` as real copy-paste CopyBox components
+ *  - <<<SUNO:style>>>...<<<END>>> and <<<SUNO:lyrics>>>...<<<END>>> as labeled CopyBoxes
+ */
+function parseBlocks(text = '') {
+  const parts = [];
+  let i = 0;
+
+  // Regex that captures either Suno-tagged or fenced blocks.
+  const re = /<<<SUNO:(style|lyrics)>>>([\s\S]*?)<<<END>>>|```([a-zA-Z0-9_-]*)\n?([\s\S]*?)```/g;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    if (m.index > i) {
+      parts.push({ type: 'text', content: text.slice(i, m.index) });
+    }
+    if (m[1]) {
+      // SUNO-tagged block
+      const kind = m[1].toLowerCase();
+      parts.push({
+        type: 'box',
+        kind,
+        label: kind === 'style' ? 'STYLE PROMPT · SUNO' : 'LYRICS · SUNO',
+        tone: kind === 'style' ? 'green' : 'cyan',
+        content: m[2].trim(),
+      });
+    } else {
+      // Generic fenced block
+      const lang = (m[3] || '').toLowerCase();
+      const body = m[4];
+      let label = lang ? lang.toUpperCase() : 'CODE';
+      let tone = 'cyan';
+      if (/style/.test(lang)) { label = 'STYLE PROMPT'; tone = 'green'; }
+      else if (/lyric/.test(lang)) { label = 'LYRICS'; tone = 'cyan'; }
+      parts.push({ type: 'box', label, tone, content: body.replace(/\n$/, '') });
+    }
+    i = re.lastIndex;
+  }
+  if (i < text.length) parts.push({ type: 'text', content: text.slice(i) });
+  if (parts.length === 0) parts.push({ type: 'text', content: text });
+  return parts;
+}
+
+export default function ChatMessage({ message }) {
+  const isUser = message.role === 'user';
+
+  if (isUser) {
+    return (
+      <div className="flex justify-end">
+        <div className="max-w-[75%] rounded-sm px-4 py-2.5 text-sm font-mono whitespace-pre-wrap border bg-neon-warm/10 border-neon-warm/60 text-neon-warm">
+          {message.content}
+        </div>
+      </div>
+    );
+  }
+
+  const parts = parseBlocks(message.content || '');
+
+  return (
+    <div className="flex justify-start">
+      <div className="max-w-[85%] rounded-sm px-4 py-2.5 text-sm font-mono border bg-neon-surface/60 border-neon-cyan/40 text-neon-text">
+        <div className="text-[9px] text-neon-cyan mb-1 tracking-widest">▶ NEURONAS</div>
+        {parts.map((p, i) =>
+          p.type === 'text' ? (
+            <div key={i} className="whitespace-pre-wrap break-words">{p.content}</div>
+          ) : (
+            <CopyBox key={i} label={p.label} tone={p.tone} content={p.content} />
+          )
+        )}
+      </div>
+    </div>
+  );
+}
