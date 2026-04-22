@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
-import { Copy, Save, Loader2, Check } from 'lucide-react';
+import { Copy, Save, Loader2, Check, Pencil, X } from 'lucide-react';
 import FeedbackBar from './FeedbackBar';
 
 function CopyBtn({ text }) {
@@ -19,7 +19,23 @@ function CopyBtn({ text }) {
   );
 }
 
-export default function OutputPane({ loading, result, onSave, saving, onRate }) {
+/**
+ * resultKey = stable identity for each generation, so FeedbackBar + local edits
+ * reset when a new result arrives.
+ */
+export default function OutputPane({ loading, result, resultKey, onSave, saving, onRate }) {
+  const [editLyrics, setEditLyrics] = useState(false);
+  const [editStyle, setEditStyle] = useState(false);
+  const [lyrics, setLyrics] = useState('');
+  const [style, setStyle] = useState('');
+
+  useEffect(() => {
+    setLyrics(result?.lyrics || '');
+    setStyle(result?.style_prompt || '');
+    setEditLyrics(false);
+    setEditStyle(false);
+  }, [resultKey]);
+
   if (loading) {
     return (
       <div className="flex-1 flex items-center justify-center text-neon-cyan font-mono text-sm tracking-widest">
@@ -45,7 +61,9 @@ export default function OutputPane({ loading, result, onSave, saving, onRate }) 
     );
   }
 
-  const { lyrics, style_prompt, persona_notes, corrections_applied } = result;
+  const { persona_notes, corrections_applied } = result;
+  const handleRate = (rating) => onRate?.(rating, { final_lyrics: lyrics, final_style_prompt: style });
+  const handleSave = () => onSave?.({ lyrics, style_prompt: style });
 
   return (
     <div className="flex-1 overflow-y-auto p-6 space-y-4 scan-lines">
@@ -63,27 +81,64 @@ export default function OutputPane({ loading, result, onSave, saving, onRate }) 
           </ul>
         </div>
       )}
+
+      {/* STYLE PROMPT */}
       <div className="bg-neon-surface/60 border border-neon-cyan/50 rounded-sm neon-border-cyan">
         <div className="flex items-center justify-between px-4 py-2 border-b border-neon-cyan/30">
           <div className="text-[10px] uppercase tracking-widest text-neon-cyan font-mono">◈ STYLE PROMPT</div>
           <div className="flex items-center gap-2">
             <span className={`text-[10px] font-mono tabular-nums ${
-              style_prompt?.length > 1000 ? 'text-neon-burn' : 'text-neon-muted'
+              style.length > 1000 ? 'text-neon-burn' : 'text-neon-muted'
             }`}>
-              {style_prompt?.length || 0} / 1000
+              {style.length} / 1000
             </span>
-            <CopyBtn text={style_prompt} />
+            <button
+              onClick={() => setEditStyle(!editStyle)}
+              className="text-neon-muted hover:text-neon-warm h-7 px-2 rounded-sm border border-transparent hover:border-neon-warm/40"
+              title={editStyle ? 'Done editing' : 'Override'}
+            >
+              {editStyle ? <X className="w-3.5 h-3.5" /> : <Pencil className="w-3.5 h-3.5" />}
+            </button>
+            <CopyBtn text={style} />
           </div>
         </div>
-        <pre className="p-4 text-sm text-neon-green whitespace-pre-wrap font-mono neon-glow-green">{style_prompt}</pre>
+        {editStyle ? (
+          <textarea
+            value={style}
+            onChange={e => setStyle(e.target.value)}
+            rows={5}
+            className="w-full bg-neon-bg p-4 text-sm text-neon-green font-mono resize-y focus:outline-none"
+          />
+        ) : (
+          <pre className="p-4 text-sm text-neon-green whitespace-pre-wrap font-mono neon-glow-green">{style}</pre>
+        )}
       </div>
 
+      {/* LYRICS */}
       <div className="bg-neon-surface/60 border border-neon-cyan/40 rounded-sm">
         <div className="flex items-center justify-between px-4 py-2 border-b border-neon-cyan/30">
           <div className="text-[10px] uppercase tracking-widest text-neon-cyan font-mono">◉ LYRICS</div>
-          <CopyBtn text={lyrics} />
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setEditLyrics(!editLyrics)}
+              className="text-neon-muted hover:text-neon-warm h-7 px-2 rounded-sm border border-transparent hover:border-neon-warm/40"
+              title={editLyrics ? 'Done editing' : 'Override'}
+            >
+              {editLyrics ? <X className="w-3.5 h-3.5" /> : <Pencil className="w-3.5 h-3.5" />}
+            </button>
+            <CopyBtn text={lyrics} />
+          </div>
         </div>
-        <pre className="p-4 text-sm text-neon-text whitespace-pre-wrap font-mono leading-relaxed">{lyrics}</pre>
+        {editLyrics ? (
+          <textarea
+            value={lyrics}
+            onChange={e => setLyrics(e.target.value)}
+            rows={14}
+            className="w-full bg-neon-bg p-4 text-sm text-neon-text font-mono resize-y focus:outline-none leading-relaxed"
+          />
+        ) : (
+          <pre className="p-4 text-sm text-neon-text whitespace-pre-wrap font-mono leading-relaxed">{lyrics}</pre>
+        )}
       </div>
 
       {persona_notes && (
@@ -120,10 +175,10 @@ export default function OutputPane({ loading, result, onSave, saving, onRate }) 
         </div>
       )}
 
-      {onRate && <FeedbackBar onRate={onRate} />}
+      {onRate && <FeedbackBar key={resultKey} onRate={handleRate} />}
 
       <Button
-        onClick={onSave}
+        onClick={handleSave}
         disabled={saving}
         className="w-full bg-neon-warm/20 hover:bg-neon-warm/30 text-neon-warm border border-neon-warm font-mono tracking-widest uppercase text-xs h-11 neon-border-green"
         style={{ boxShadow: '0 0 12px rgba(255, 165, 0, 0.3)' }}

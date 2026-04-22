@@ -10,7 +10,10 @@ export default function SavedPrompts() {
 
   const load = async () => {
     setLoading(true);
-    const data = await base44.entities.SavedPrompt.list('-created_date', 100);
+    const me = await base44.auth.me().catch(() => null);
+    const data = me
+      ? await base44.entities.SavedPrompt.filter({ created_by: me.email }, '-created_date', 100)
+      : [];
     setItems(data);
     setLoading(false);
   };

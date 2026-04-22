@@ -34,6 +34,7 @@ export default function PromptBuilder() {
 
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
+  const [resultKey, setResultKey] = useState(0);
   const [saving, setSaving] = useState(false);
 
   const toggleTag = (group, tag) => {
@@ -59,22 +60,25 @@ export default function PromptBuilder() {
         structure_preset: structurePreset,
         tags: allTags
       });
-      if (res.data?.result) setResult(res.data.result);
+      if (res.data?.result) {
+        setResult(res.data.result);
+        setResultKey(k => k + 1);
+      }
     } catch (e) {
       console.error(e);
     }
     setLoading(false);
   };
 
-  const save = async () => {
+  const save = async ({ lyrics, style_prompt } = {}) => {
     if (!result) return;
     setSaving(true);
     try {
       await base44.entities.SavedPrompt.create({
         title: (theme || genre || 'Untitled').slice(0, 60),
         genre, bpm,
-        lyrics: result.lyrics,
-        style_prompt: result.style_prompt,
+        lyrics: lyrics ?? result.lyrics,
+        style_prompt: style_prompt ?? result.style_prompt,
         structure_preset: structurePreset,
         quebecois_mode: quebecois,
         smas_enabled: smas,
@@ -85,15 +89,15 @@ export default function PromptBuilder() {
     setSaving(false);
   };
 
-  const rate = async (rating) => {
+  const rate = async (rating, { final_lyrics, final_style_prompt } = {}) => {
     if (!result) return;
     try {
       await base44.functions.invoke('recordPromptFeedback', {
         genre, bpm, model, smas_enabled: smas, tags: allTags,
         original_lyrics: result.lyrics,
         original_style_prompt: result.style_prompt,
-        final_lyrics: result.lyrics,
-        final_style_prompt: result.style_prompt,
+        final_lyrics: final_lyrics ?? result.lyrics,
+        final_style_prompt: final_style_prompt ?? result.style_prompt,
         sparse_corrections_count: (result.corrections_applied || []).length,
         rating
       });
@@ -179,7 +183,7 @@ export default function PromptBuilder() {
       </div>
 
       {/* Right pane — output */}
-      <OutputPane loading={loading} result={result} onSave={save} saving={saving} onRate={rate} />
+      <OutputPane loading={loading} result={result} resultKey={resultKey} onSave={save} saving={saving} onRate={rate} />
     </div>
   );
 }
