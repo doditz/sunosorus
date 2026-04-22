@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { Zap, Loader2 } from 'lucide-react';
@@ -20,7 +20,7 @@ function Panel({ title, children }) {
   );
 }
 
-export default function PromptBuilder() {
+export default function PromptBuilder({ preset }) {
   const [model, setModel] = useState('gemini-3-1-pro');
   const [smas, setSmas] = useState(true);
   const [genre, setGenre] = useState('');
@@ -36,6 +36,33 @@ export default function PromptBuilder() {
   const [result, setResult] = useState(null);
   const [resultKey, setResultKey] = useState(0);
   const [saving, setSaving] = useState(false);
+  const [presetBanner, setPresetBanner] = useState(null);
+
+  // Hydrate builder from a Style Library template when one is passed in.
+  useEffect(() => {
+    if (!preset?.template) return;
+    const t = preset.template;
+    if (t.genre) setGenre(t.genre);
+    if (typeof t.bpm === 'number') setBpm(t.bpm);
+    // Merge template tags into the "instruments" tag bucket (free-form tags).
+    if (Array.isArray(t.tags) && t.tags.length) {
+      setTagState(s => ({
+        ...s,
+        instruments: Array.from(new Set([...(s.instruments || []), ...t.tags]))
+      }));
+    }
+    // Seed the result pane with the template's style_prompt so the user can
+    // compose on top of it (lyrics stay empty until they compose).
+    setResult({
+      lyrics: '',
+      style_prompt: t.style_prompt || '',
+      corrections_applied: []
+    });
+    setResultKey(k => k + 1);
+    setPresetBanner(t.title);
+    const timer = setTimeout(() => setPresetBanner(null), 4000);
+    return () => clearTimeout(timer);
+  }, [preset?._ts]);
 
   const toggleTag = (group, tag) => {
     setTagState(s => ({
@@ -110,6 +137,11 @@ export default function PromptBuilder() {
     <div className="flex-1 flex min-h-0">
       {/* Left pane — controls */}
       <div className="w-[480px] shrink-0 border-r border-neon-cyan/30 overflow-y-auto p-4 space-y-4 bg-neon-bg">
+        {presetBanner && (
+          <div className="bg-neon-green/10 border border-neon-green/60 rounded-sm px-3 py-2 text-[11px] font-mono text-neon-green neon-glow-green">
+            ⬡ TEMPLATE LOADED · {presetBanner}
+          </div>
+        )}
         <EngineConfig model={model} onModelChange={setModel} smas={smas} onSmasChange={setSmas} />
 
         <Panel title="MACRO INPUTS">

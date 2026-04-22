@@ -1,0 +1,50 @@
+{
+  "name": "StyleTemplate",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "description": "Short template name (e.g. '60s Surf Rock', 'Modern Trap')."
+    },
+    "genre": {
+      "type": "string",
+      "description": "Primary genre label for filtering."
+    },
+    "era": {
+      "type": "string",
+      "description": "Optional era/decade tag (e.g. '60s', '90s', 'modern')."
+    },
+    "bpm": {
+      "type": "number",
+      "description": "Suggested BPM."
+    },
+    "style_prompt": {
+      "type": "string",
+      "description": "The Suno style_prompt body (comma-separated descriptors, <= 1000 chars)."
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Free-form tags for search (instrument, mood, region\u2026)."
+    },
+    "notes": {
+      "type": "string",
+      "description": "Optional usage notes."
+    },
+    "favorite": {
+      "type": "boolean",
+      "default": false
+    },
+    "use_count": {
+      "type": "number",
+      "default": 0,
+      "description": "How many times this template has been loaded into the Builder."
+    }
+  },
+  "required": [
+    "title",
+    "style_prompt"
+  ]
+}

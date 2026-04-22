@@ -6,16 +6,25 @@ import SavedPrompts from './SavedPrompts';
 import ReferenceGuide from './ReferenceGuide';
 import MemoryBank from './MemoryBank';
 import Dashboard from './Dashboard';
+import StyleLibrary from './StyleLibrary';
 
 export default function CompositorStudio() {
   const [active, setActive] = useState('chat');
+  const [builderPreset, setBuilderPreset] = useState(null);
+
+  const loadTemplate = (template) => {
+    // Bump preset ref so the Builder re-hydrates even if the same template is loaded twice.
+    setBuilderPreset({ template, _ts: Date.now() });
+    setActive('builder');
+  };
 
   return (
     <div className="h-screen w-screen flex bg-neon-bg text-neon-text overflow-hidden">
       <Sidebar active={active} onChange={setActive} />
       <main className="flex-1 flex flex-col min-w-0">
         {active === 'chat' && <ChatAssistant />}
-        {active === 'builder' && <PromptBuilder />}
+        {active === 'builder' && <PromptBuilder preset={builderPreset} />}
+        {active === 'library' && <StyleLibrary onLoadTemplate={loadTemplate} />}
         {active === 'dashboard' && <Dashboard />}
         {active === 'memory' && <MemoryBank />}
         {active === 'saved' && <SavedPrompts />}
