@@ -102,115 +102,52 @@ Deno.serve(async (req) => {
     );
     const system = buildSystemPrompt(smas_enabled, rules || []);
 
-    const encoder = new TextEncoder();
-    const stream = new ReadableStream({
-      async start(controller) {
-        const sendEvent = (event, data) => {
-          controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
-        };
+    let full = '';
 
-        try {
-          let full = '';
+    if (DEEPSEEK_MODELS.includes(model)) {
+      const apiKey = Deno.env.get('DEEEPSEEK_API_KEY');
+      if (!apiKey) throw new Error('DEEEPSEEK_API_KEY secret is not set');
 
-          if (DEEPSEEK_MODELS.includes(model)) {
-            // === DeepSeek: real SSE streaming ===
-            const apiKey = Deno.env.get('DEEEPSEEK_API_KEY');
-            if (!apiKey) throw new Error('DEEEPSEEK_API_KEY secret is not set');
+      const payload = [
+        { role: 'system', content: system },
+        ...(messages || []).map(m => ({
+          role: m.role === 'assistant' ? 'assistant' : 'user',
+          content: m.content
+        }))
+      ];
 
-            const payload = [
-              { role: 'system', content: system },
-              ...(messages || []).map(m => ({
-                role: m.role === 'assistant' ? 'assistant' : 'user',
-                content: m.content
-              }))
-            ];
+      const resp = await fetch('https://api.deepseek.com/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${apiKey}`
+        },
+        body: JSON.stringify({
+          model,
+          messages: payload,
+          max_tokens: 4096,
+          temperature: 0.7
+        })
+      });
 
-            const resp = await fetch('https://api.deepseek.com/v1/chat/completions', {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${apiKey}`
-              },
-              body: JSON.stringify({
-                model,
-                messages: payload,
-                max_tokens: 4096,
-                temperature: 0.7,
-                stream: true
-              })
-            });
-
-            if (!resp.ok) {
-              const errText = await resp.text();
-              throw new Error(`DeepSeek API ${resp.status}: ${errText}`);
-            }
-
-            const reader = resp.body.getReader();
-            const decoder = new TextDecoder();
-            let buf = '';
-
-            while (true) {
-              const { value, done } = await reader.read();
-              if (done) break;
-              buf += decoder.decode(value, { stream: true });
-
-              const lines = buf.split('\n');
-              buf = lines.pop() || '';
-
-              for (const line of lines) {
-                const trimmed = line.trim();
-                if (!trimmed.startsWith('data:')) continue;
-                const data = trimmed.slice(5).trim();
-                if (!data || data === '[DONE]') continue;
-                try {
-                  const json = JSON.parse(data);
-                  const delta = json.choices?.[0]?.delta?.content || '';
-                  if (delta) {
-                    full += delta;
-                    sendEvent('delta', { text: delta });
-                  }
-                } catch {
-                  // ignore malformed SSE chunks
-                }
-              }
-            }
-          } else {
-            // === Base44 InvokeLLM: no native streaming, chunk the result for a live feel ===
-            const history = (messages || [])
-              .map(m => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content}`)
-              .join('\n\n');
-            const content = await base44.integrations.Core.InvokeLLM({
-              prompt: `${system}\n\n---\n\n${history}\n\nAssistant:`,
-              model: GEMINI_MAP[model] || 'gemini_3_flash'
-            });
-            full = typeof content === 'string' ? content : JSON.stringify(content);
-
-            // chunk into small pieces for progressive rendering
-            const CHUNK = 24;
-            for (let i = 0; i < full.length; i += CHUNK) {
-              sendEvent('delta', { text: full.slice(i, i + CHUNK) });
-              // tiny delay so the UI can paint
-              await new Promise(r => setTimeout(r, 12));
-            }
-          }
-
-          const cleaned = sanitizeFences(full);
-          sendEvent('done', { content: cleaned });
-        } catch (err) {
-          sendEvent('error', { message: err.message || String(err) });
-        } finally {
-          controller.close();
-        }
+      if (!resp.ok) {
+        const errText = await resp.text();
+        throw new Error(`DeepSeek API ${resp.status}: ${errText}`);
       }
-    });
+      const json = await resp.json();
+      full = json.choices?.[0]?.message?.content || '';
+    } else {
+      const history = (messages || [])
+        .map(m => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content}`)
+        .join('\n\n');
+      const content = await base44.integrations.Core.InvokeLLM({
+        prompt: `${system}\n\n---\n\n${history}\n\nAssistant:`,
+        model: GEMINI_MAP[model] || 'gemini_3_flash'
+      });
+      full = typeof content === 'string' ? content : JSON.stringify(content);
+    }
 
-    return new Response(stream, {
-      headers: {
-        'Content-Type': 'text/event-stream',
-        'Cache-Control': 'no-cache, no-transform',
-        'X-Accel-Buffering': 'no'
-      }
-    });
+    return Response.json({ content: sanitizeFences(full) });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }
