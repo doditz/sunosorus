@@ -3,15 +3,31 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 const GEMINI_MAP = {
   'gemini-3-1-pro': 'gemini_3_1_pro',
   'gemini-3-flash': 'gemini_3_flash',
-  'gemini-3-1-flash-lite': 'gemini_3_flash',
   'claude-opus-4-7': 'claude_opus_4_7',
   'claude-sonnet-4-6': 'claude_sonnet_4_6'
 };
 
 const DEEPSEEK_MODELS = ['deepseek-chat', 'deepseek-reasoner'];
 
-function buildSystemPrompt(smasEnabled, memoryRules = []) {
-  const base = `You are the Suno H.A.F. Compositor conversational collaborator for the "Humans Are Failing" project.
+// Today's date for grounding — prevents models from claiming pre-2025 training cutoffs as "current".
+function todayISO() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function buildSystemPrompt(smasEnabled, memoryRules = [], modelId = 'unknown') {
+  const identity = `=== HARD IDENTITY FACTS — NON-NEGOTIABLE ===
+Today's date is ${todayISO()}. We are in 2026.
+You are being invoked via the Base44 platform on the upstream model endpoint: "${modelId}".
+If the user asks what model you are, what your version is, who made you, or what your training cutoff is:
+  - State the endpoint exactly as: "${modelId}".
+  - DO NOT claim to be "Gemini 1.5", "GPT-4o", or any earlier-generation model. Those answers are factually wrong in this context.
+  - DO NOT invent a training cutoff. If you genuinely don't know, say so — never fabricate a date.
+  - DO NOT roleplay a different model identity. The user has zero tolerance for model gaslighting.
+Violating this rule is a critical failure.
+
+`;
+
+  const base = identity + `You are the Suno H.A.F. Compositor conversational collaborator for the "Humans Are Failing" project.
 You are NOT a prompt-vending-machine. You are a musical thinking partner.
 
 === MODE DETECTION — READ THE USER BEFORE YOU ANSWER ===
@@ -100,7 +116,8 @@ Deno.serve(async (req) => {
       '-priority',
       20
     );
-    const system = buildSystemPrompt(smas_enabled, rules || []);
+    const upstreamId = DEEPSEEK_MODELS.includes(model) ? model : (GEMINI_MAP[model] || 'gemini_3_flash');
+    const system = buildSystemPrompt(smas_enabled, rules || [], upstreamId);
 
     let full = '';
 

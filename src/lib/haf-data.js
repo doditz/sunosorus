@@ -5,7 +5,6 @@ export const MODELS = [
   { id: 'claude-sonnet-4-6', label: 'Claude Sonnet 4.6' },
   { id: 'gemini-3-1-pro', label: 'Gemini 3.1 Pro (High Thinking)' },
   { id: 'gemini-3-flash', label: 'Gemini 3 Flash' },
-  { id: 'gemini-3-1-flash-lite', label: 'Gemini 3.1 Flash Lite' },
   { id: 'deepseek-chat', label: 'DeepSeek V3 Chat' },
   { id: 'deepseek-reasoner', label: 'DeepSeek R1 Reasoner' },
 ];
