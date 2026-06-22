@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
-import { Send, Loader2, Users, Brain, Save, Download, Check } from 'lucide-react';
+import { Send, Loader2, Users, Brain, Save, Download, Check, Square } from 'lucide-react';
 import { MODELS } from '@/lib/haf-data';
 import SessionHistory from '@/components/haf/SessionHistory';
 import ContextMeter from '@/components/haf/ContextMeter';
@@ -24,6 +24,7 @@ export default function ChatAssistant() {
   const [savedFlash, setSavedFlash] = useState(false);
   const scrollRef = useRef(null);
   const saveTimer = useRef(null);
+  const abortRef = useRef(null);
 
   // --- Session management ---
   const loadSessions = useCallback(async () => {
@@ -159,18 +160,38 @@ export default function ChatAssistant() {
       }).catch(() => {});
     }
 
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     try {
-      const res = await base44.functions.invoke('chatStream', { messages: next, model, smas_enabled: smas });
+      const res = await base44.functions.invoke(
+        'chatStream',
+        { messages: next, model, smas_enabled: smas },
+        { signal: controller.signal }
+      );
+      if (controller.signal.aborted) return;
       const content = res.data?.content || '(no response)';
       const updated = [...next, { role: 'assistant', content, timestamp: new Date().toISOString() }];
       setMessages(updated);
       scheduleSave(updated);
     } catch (e) {
-      const updated = [...next, { role: 'assistant', content: `✗ ERROR: ${e.message}` }];
-      setMessages(updated);
-      scheduleSave(updated);
+      if (controller.signal.aborted || e.name === 'AbortError' || e.name === 'CanceledError' || e.code === 'ERR_CANCELED') {
+        const updated = [...next, { role: 'assistant', content: '⏹ STOPPED — generation cancelled.', timestamp: new Date().toISOString() }];
+        setMessages(updated);
+        scheduleSave(updated);
+      } else {
+        const updated = [...next, { role: 'assistant', content: `✗ ERROR: ${e.message}` }];
+        setMessages(updated);
+        scheduleSave(updated);
+      }
+    } finally {
+      abortRef.current = null;
+      setLoading(false);
     }
-    setLoading(false);
+  };
+
+  const stopGeneration = () => {
+    abortRef.current?.abort();
   };
 
   const activeSession = sessions.find(s => s.id === activeId);
@@ -251,8 +272,16 @@ export default function ChatAssistant() {
           ))}
           {loading && (
             <div className="flex justify-start">
-              <div className="bg-neon-surface/60 border border-neon-cyan/40 rounded-sm px-4 py-2.5 text-xs font-mono text-neon-cyan flex items-center gap-2">
-                <Loader2 className="w-3.5 h-3.5 animate-spin" /> ▶ NEURONAS THINKS…
+              <div className="bg-neon-surface/60 border border-neon-cyan/40 rounded-sm px-4 py-2.5 text-xs font-mono text-neon-cyan flex items-center gap-3">
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <span>▶ NEURONAS THINKS…</span>
+                <button
+                  onClick={stopGeneration}
+                  className="flex items-center gap-1.5 text-[10px] font-mono px-2 py-1 rounded-sm border border-neon-burn text-neon-burn hover:bg-neon-burn/10 transition-colors neon-glow-orange"
+                  title="Stop generation"
+                >
+                  <Square className="w-3 h-3 fill-current" /> STOP
+                </button>
               </div>
             </div>
           )}
@@ -269,13 +298,23 @@ export default function ChatAssistant() {
               rows={2}
               className="flex-1 bg-neon-bg border border-neon-cyan/30 rounded-sm px-3 py-2 text-xs font-mono text-neon-text placeholder:text-neon-muted/60 resize-none focus:outline-none focus:border-neon-green"
             />
-            <Button
-              onClick={send}
-              disabled={loading || !input.trim()}
-              className="bg-neon-green/10 hover:bg-neon-green/20 text-neon-green border border-neon-green h-auto font-mono px-4"
-            >
-              <Send className="w-4 h-4" />
-            </Button>
+            {loading ? (
+              <Button
+                onClick={stopGeneration}
+                className="bg-neon-burn/10 hover:bg-neon-burn/20 text-neon-burn border border-neon-burn h-auto font-mono px-4 neon-glow-orange"
+                title="Stop generation"
+              >
+                <Square className="w-4 h-4 fill-current" />
+              </Button>
+            ) : (
+              <Button
+                onClick={send}
+                disabled={!input.trim()}
+                className="bg-neon-green/10 hover:bg-neon-green/20 text-neon-green border border-neon-green h-auto font-mono px-4"
+              >
+                <Send className="w-4 h-4" />
+              </Button>
+            )}
           </div>
         </div>
       </div>
