@@ -164,8 +164,9 @@ export default function ChatAssistant() {
     abortRef.current = controller;
 
     try {
+      const functionName = model.startsWith('deepseek') ? 'externalStream' : 'chatStream';
       const res = await base44.functions.invoke(
-        'chatStream',
+        functionName,
         { messages: next, model, smas_enabled: smas },
         { signal: controller.signal }
       );

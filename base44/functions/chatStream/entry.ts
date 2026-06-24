@@ -1,14 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
-const GEMINI_MAP = {
-  'gemini-3-1-pro': 'gemini_3_1_pro',
-  'gemini-3-flash': 'gemini_3_flash',
-  'claude-opus-4-7': 'claude_opus_4_7',
-  'claude-sonnet-4-6': 'claude_sonnet_4_6'
-};
-
-const DEEPSEEK_MODELS = ['deepseek-chat', 'deepseek-reasoner'];
-
 // Today's date for grounding — prevents models from claiming pre-2025 training cutoffs as "current".
 function todayISO() {
   return new Date().toISOString().slice(0, 10);
@@ -116,56 +107,23 @@ Deno.serve(async (req) => {
       '-priority',
       20
     );
-    const upstreamId = DEEPSEEK_MODELS.includes(model) ? model : (GEMINI_MAP[model] || 'gemini_3_flash');
-    const system = buildSystemPrompt(smas_enabled, rules || [], upstreamId);
+    const system = buildSystemPrompt(smas_enabled, rules || [], model);
 
-    let full = '';
-
-    if (DEEPSEEK_MODELS.includes(model)) {
-      const apiKey = Deno.env.get('DEEEPSEEK_API_KEY');
-      if (!apiKey) throw new Error('DEEEPSEEK_API_KEY secret is not set');
-
-      const payload = [
-        { role: 'system', content: system },
-        ...(messages || []).map(m => ({
-          role: m.role === 'assistant' ? 'assistant' : 'user',
-          content: m.content
-        }))
-      ];
-
-      const resp = await fetch('https://api.deepseek.com/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${apiKey}`
-        },
-        body: JSON.stringify({
-          model,
-          messages: payload,
-          max_tokens: 4096,
-          temperature: 0.7
-        })
-      });
-
-      if (!resp.ok) {
-        const errText = await resp.text();
-        throw new Error(`DeepSeek API ${resp.status}: ${errText}`);
-      }
-      const json = await resp.json();
-      full = json.choices?.[0]?.message?.content || '';
-    } else {
-      const history = (messages || [])
-        .map(m => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content}`)
-        .join('\n\n');
-      const content = await base44.integrations.Core.InvokeLLM({
-        prompt: `${system}\n\n---\n\n${history}\n\nAssistant:`,
-        model: GEMINI_MAP[model] || 'gemini_3_flash'
-      });
-      full = typeof content === 'string' ? content : JSON.stringify(content);
-    }
+    const history = (messages || [])
+      .map(m => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content}`)
+      .join('\n\n');
+    
+    const content = await base44.integrations.Core.InvokeLLM({
+      prompt: `${system}\n\n---\n\n${history}\n\nAssistant:`,
+      model: model || 'gemini_3_1_pro',
+      add_context_from_internet: true
+    });
+    
+    let full = typeof content === 'string' ? content : JSON.stringify(content);
 
     return Response.json({ content: sanitizeFences(full) });
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    // Treat integration failure as a gateway timeout as requested for the internal pipeline
+    return Response.json({ error: error.message }, { status: 504 });
   }
 });

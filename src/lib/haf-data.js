@@ -1,15 +1,11 @@
 // Static data banks for the Prompt Builder
 
 export const MODELS = [
-  { id: 'claude-opus-4-7', label: 'Claude Opus 4.7 (Max Reasoning)' },
-  { id: 'claude-sonnet-4-6', label: 'Claude Sonnet 4.6' },
-  { id: 'gemini-3-1-pro', label: 'Gemini 3.1 Pro (High Thinking)' },
-  { id: 'gemini-3-flash', label: 'Gemini 3 Flash' },
-  { id: 'deepseek-chat', label: 'DeepSeek V3 Chat' },
-  { id: 'deepseek-reasoner', label: 'DeepSeek R1 Reasoner' },
+  { id: 'gemini_3_1_pro', label: 'Gemini 3.1 Pro (Internal + Web)' },
+  { id: 'deepseek-v4-pro', label: 'DeepSeek V4 Pro (External + Max Effort)' },
 ];
 
-export const DEEPSEEK_MODELS = ['deepseek-chat', 'deepseek-reasoner'];
+export const DEEPSEEK_MODELS = ['deepseek-v4-pro'];
 
 export const GENRE_SUGGESTIONS = [
   'Ska-punk', 'Djent progressive metal', 'Brasscore fusion',
