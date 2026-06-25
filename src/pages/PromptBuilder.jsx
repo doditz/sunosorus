@@ -21,7 +21,7 @@ function Panel({ title, children }) {
 }
 
 export default function PromptBuilder({ preset }) {
-  const [model, setModel] = useState('gemini-3-1-pro');
+  const [model, setModel] = useState('gemini_3_1_pro');
   const [smas, setSmas] = useState(true);
   const [genre, setGenre] = useState('');
   const [bpm, setBpm] = useState(128);

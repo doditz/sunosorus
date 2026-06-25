@@ -19,7 +19,7 @@ export default function ChatAssistant() {
   const [messages, setMessages] = useState([GREETING]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
-  const [model, setModel] = useState('gemini-3-1-pro');
+  const [model, setModel] = useState('gemini_3_1_pro');
   const [smas, setSmas] = useState(true);
   const [savedFlash, setSavedFlash] = useState(false);
   const scrollRef = useRef(null);
@@ -313,13 +313,25 @@ export default function ChatAssistant() {
           <div className="h-4 w-px bg-neon-cyan/30 mx-1" />
           <select
             value={model}
-            onChange={e => setModel(e.target.value)}
+            onChange={e => {
+              const newModel = e.target.value;
+              setModel(newModel);
+              if (activeId) {
+                base44.entities.ChatSession.update(activeId, { model: newModel }).catch(() => {});
+              }
+            }}
             className="bg-neon-bg border border-neon-cyan/30 rounded-sm px-2 py-1 text-[11px] font-mono text-neon-text focus:outline-none focus:border-neon-green"
           >
             {MODELS.map(m => <option key={m.id} value={m.id}>{m.label}</option>)}
           </select>
           <button
-            onClick={() => setSmas(!smas)}
+            onClick={() => {
+              const newSmas = !smas;
+              setSmas(newSmas);
+              if (activeId) {
+                base44.entities.ChatSession.update(activeId, { smas_enabled: newSmas }).catch(() => {});
+              }
+            }}
             className={`flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-1 rounded-sm border transition-colors ${
               smas
                 ? 'bg-neon-green/10 border-neon-green text-neon-green neon-glow-green'
