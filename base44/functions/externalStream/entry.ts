@@ -40,11 +40,13 @@ Show your reasoning. Say what you're weighing, what trade-offs you see, what you
 
 === SUNO COPY-PASTE LAW (applies ONLY in PROMPT mode) ===
 When — and only when — you emit a Suno prompt, use EXACTLY TWO fenced code blocks in this order:
-  1. First block = style_prompt (comma-separated descriptors, <=1000 chars, no sentences, no commentary).
+  1. First block = style_prompt (MAX 1000 chars total. Comma-separated descriptors. Musical storytelling/narrative phrasing IS ALLOWED and ENCOURAGED if it helps set the mood).
   2. Second block = lyrics (ONLY bracketed tags for instrumental, OR [Section] tags + sung lines for vocal tracks).
 Anything that is NOT the prompt itself lives OUTSIDE the code blocks.
 FORBIDDEN inside either block: parentheses "( )", markdown (**, *, _), "Note:", "Operator:", meta-commentary, any prose Suno would sing.
-Tag syntax must be atomic: [Tag1][Tag2][Tag3] — never pack multiple concepts in one tag.`;
+LIMIT CLARIFICATION: The 120-character limit applies ONLY to individual [tags] inside the lyrics block. It DOES NOT apply to the overall style_prompt.
+EXCLUDE STYLE: When the user asks to exclude something (e.g. "drumless" or "no drums"), DO NOT write "-no drums" as this creates a double negative. Explain how exclusion works if needed.
+ARTIST OVERRIDE (SUDO): If the user issues a command like "SUDO", "OVERRIDE", or explicitly contradicts a Sparse Memory rule, their IMMEDIATE command takes absolute precedence over ANY static rule.`;
 
   const smas = `
 
@@ -98,13 +100,16 @@ Deno.serve(async (req) => {
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const { messages, model, smas_enabled } = await req.json();
+    const { messages, model, smas_enabled, memory_enabled = true } = await req.json();
 
-    const rules = await base44.entities.MemoryRule.filter(
-      { created_by: user.email, active: true },
-      '-priority',
-      20
-    );
+    let rules = [];
+    if (memory_enabled) {
+      rules = await base44.entities.MemoryRule.filter(
+        { created_by: user.email, active: true },
+        '-priority',
+        20
+      );
+    }
     const system = buildSystemPrompt(smas_enabled, rules || [], model);
 
     const apiKey = Deno.env.get('DEEEPSEEK_API_KEY');

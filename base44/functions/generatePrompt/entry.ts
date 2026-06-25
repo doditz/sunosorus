@@ -112,13 +112,16 @@ Deno.serve(async (req) => {
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
     const body = await req.json();
-    const { smas_enabled, quebecois, model, ...params } = body;
+    const { smas_enabled, quebecois, model, memory_enabled = true, ...params } = body;
 
-    const rules = await base44.entities.MemoryRule.filter(
-      { created_by: user.email, active: true },
-      '-priority',
-      20
-    );
+    let rules = [];
+    if (memory_enabled) {
+      rules = await base44.entities.MemoryRule.filter(
+        { created_by: user.email, active: true },
+        '-priority',
+        20
+      );
+    }
     const systemPrompt = buildSystemPrompt({ smasEnabled: smas_enabled, quebecois, memoryRules: rules || [] });
     const userPrompt = buildUserPrompt(params);
 
@@ -174,11 +177,13 @@ The user will literally copy-paste these two fields into Suno. Suno WILL SING an
 Therefore:
 
 1. style_prompt field:
-   - Pure comma-separated descriptors. <= 1000 chars.
-   - NO sentences, NO commentary, NO "Note:", NO explanations, NO quotes, NO markdown, NO code fences.
-   - Just: descriptor, descriptor, descriptor, BPM, mood, instruments.
+   - MAX 1000 chars total. Comma-separated descriptors. Musical storytelling/narrative phrasing IS ALLOWED and ENCOURAGED if it helps set the mood.
+   - NO sentences that just talk to the user, NO commentary, NO "Note:", NO quotes, NO markdown, NO code fences.
+   - Just: descriptor, descriptor, BPM, mood, instruments, or short narrative mood phrases.
+   - EXCLUSIONS: When excluding tags (e.g. "drumless"), DO NOT write "-no drums" or "-drumless" (double negative).
 
 2. lyrics field:
+   - THE 120 CHARACTER LIMIT APPLIES ONLY TO INDIVIDUAL [TAGS] IN THIS FIELD. IT DOES NOT APPLY TO THE STYLE_PROMPT.
    - For INSTRUMENTAL tracks: ONLY atomic bracketed tags back-to-back. Example: [Intro][Solo Cornet][Distant][Dry]\\n[Drop][Street Beat][Snare Drums][Polyrhythm]
    - For VOCAL tracks: allowed content is EITHER bracketed section tags (e.g. [Verse], [Chorus]) OR sung lyric lines. Nothing else.
    - FORBIDDEN EVERYWHERE in lyrics: parentheses "( )", stage directions in prose, operator notes, "Note:", "Copy this", "Paste this", asterisks for emphasis, markdown, explanations, any text meta-commenting on the prompt itself.

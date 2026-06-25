@@ -21,6 +21,7 @@ export default function ChatAssistant() {
   const [loading, setLoading] = useState(false);
   const [model, setModel] = useState('gemini_3_1_pro');
   const [smas, setSmas] = useState(true);
+  const [memoryEnabled, setMemoryEnabled] = useState(true);
   const [savedFlash, setSavedFlash] = useState(false);
   const scrollRef = useRef(null);
   const saveTimer = useRef(null);
@@ -53,6 +54,7 @@ export default function ChatAssistant() {
     setMessages(Array.isArray(s.messages) && s.messages.length > 0 ? s.messages : [GREETING]);
     if (s.model) setModel(s.model);
     if (typeof s.smas_enabled === 'boolean') setSmas(s.smas_enabled);
+    if (typeof s.memory_enabled === 'boolean') setMemoryEnabled(s.memory_enabled);
   };
 
   const newSession = () => {
@@ -82,13 +84,13 @@ export default function ChatAssistant() {
 
       if (activeId) {
         await base44.entities.ChatSession.update(activeId, {
-          messages: msgs, model, smas_enabled: smas
+          messages: msgs, model, smas_enabled: smas, memory_enabled: memoryEnabled
         });
       } else {
         const firstUser = msgs.find(m => m.role === 'user');
         const title = (firstUser?.content || 'New Session').slice(0, 60);
         const created = await base44.entities.ChatSession.create({
-          title, model, smas_enabled: smas, messages: msgs
+          title, model, smas_enabled: smas, memory_enabled: memoryEnabled, messages: msgs
         });
         setActiveId(created.id);
       }
@@ -104,13 +106,13 @@ export default function ChatAssistant() {
     if (!hasUserMsg) return;
     if (activeId) {
       await base44.entities.ChatSession.update(activeId, {
-        messages, model, smas_enabled: smas
+        messages, model, smas_enabled: smas, memory_enabled: memoryEnabled
       });
     } else {
       const firstUser = messages.find(m => m.role === 'user');
       const title = (firstUser?.content || 'New Session').slice(0, 60);
       const created = await base44.entities.ChatSession.create({
-        title, model, smas_enabled: smas, messages
+        title, model, smas_enabled: smas, memory_enabled: memoryEnabled, messages
       });
       setActiveId(created.id);
     }
@@ -123,7 +125,7 @@ export default function ChatAssistant() {
     const active = sessions.find(s => s.id === activeId);
     const payload = {
       title: active?.title || 'Untitled',
-      model, smas_enabled: smas,
+      model, smas_enabled: smas, memory_enabled: memoryEnabled,
       exported_at: new Date().toISOString(),
       messages
     };
@@ -172,7 +174,7 @@ export default function ChatAssistant() {
         const res = await base44.functions.fetch(functionName, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ messages: next, model, smas_enabled: smas }),
+          body: JSON.stringify({ messages: next, model, smas_enabled: smas, memory_enabled: memoryEnabled }),
           signal: controller.signal
         });
 
@@ -253,7 +255,7 @@ export default function ChatAssistant() {
         // Standard non-streaming response for Gemini
         const res = await base44.functions.invoke(
           functionName,
-          { messages: next, model, smas_enabled: smas },
+          { messages: next, model, smas_enabled: smas, memory_enabled: memoryEnabled },
           { signal: controller.signal }
         );
         if (controller.signal.aborted) return;
@@ -337,8 +339,26 @@ export default function ChatAssistant() {
                 ? 'bg-neon-green/10 border-neon-green text-neon-green neon-glow-green'
                 : 'bg-neon-bg border-neon-muted text-neon-muted'
             }`}
+            title="Toggle Debate Mode"
           >
             <Users className="w-3 h-3" /> µSMAS
+          </button>
+          <button
+            onClick={() => {
+              const newMem = !memoryEnabled;
+              setMemoryEnabled(newMem);
+              if (activeId) {
+                base44.entities.ChatSession.update(activeId, { memory_enabled: newMem }).catch(() => {});
+              }
+            }}
+            className={`flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-1 rounded-sm border transition-colors ${
+              memoryEnabled
+                ? 'bg-neon-cyan/10 border-neon-cyan text-neon-cyan neon-glow-cyan'
+                : 'bg-neon-bg border-neon-muted text-neon-muted'
+            }`}
+            title="Toggle Sparse Memory (Global Rules)"
+          >
+            <Brain className="w-3 h-3" /> SPARSE MEMORY
           </button>
 
           <div className="ml-auto flex items-center gap-3">

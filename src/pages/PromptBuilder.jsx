@@ -23,6 +23,7 @@ function Panel({ title, children }) {
 export default function PromptBuilder({ preset }) {
   const [model, setModel] = useState('gemini_3_1_pro');
   const [smas, setSmas] = useState(true);
+  const [memoryEnabled, setMemoryEnabled] = useState(true);
   const [genre, setGenre] = useState('');
   const [bpm, setBpm] = useState(128);
   const [theme, setTheme] = useState('');
@@ -82,7 +83,7 @@ export default function PromptBuilder({ preset }) {
     setResult(null);
     try {
       const res = await base44.functions.invoke('generatePrompt', {
-        model, smas_enabled: smas, quebecois,
+        model, smas_enabled: smas, memory_enabled: memoryEnabled, quebecois,
         genre, bpm, theme, lyrics_draft: lyricsDraft,
         structure_preset: structurePreset,
         tags: allTags
@@ -142,7 +143,7 @@ export default function PromptBuilder({ preset }) {
             ⬡ TEMPLATE LOADED · {presetBanner}
           </div>
         )}
-        <EngineConfig model={model} onModelChange={setModel} smas={smas} onSmasChange={setSmas} />
+        <EngineConfig model={model} onModelChange={setModel} smas={smas} onSmasChange={setSmas} memoryEnabled={memoryEnabled} onMemoryChange={setMemoryEnabled} />
 
         <Panel title="MACRO INPUTS">
           <div>
