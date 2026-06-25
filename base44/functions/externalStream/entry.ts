@@ -118,6 +118,9 @@ Deno.serve(async (req) => {
       }))
     ];
 
+    // Map internal UI model ID to DeepSeek actual model endpoint
+    const upstreamModel = (model === 'deepseek-v4-pro') ? 'deepseek-reasoner' : (model || 'deepseek-reasoner');
+
     const resp = await fetch('https://api.deepseek.com/v1/chat/completions', {
       method: 'POST',
       headers: {
@@ -125,11 +128,11 @@ Deno.serve(async (req) => {
         'Authorization': `Bearer ${apiKey}`
       },
       body: JSON.stringify({
-        model: model || 'deepseek-v4-pro',
+        model: upstreamModel,
         messages: payload,
         max_tokens: 8192,
         temperature: 0.7,
-        effort: "max" // Adding requested effort parameter explicitly
+        stream: true
       })
     });
 
@@ -137,11 +140,16 @@ Deno.serve(async (req) => {
       const errText = await resp.text();
       throw new Error(`DeepSeek API ${resp.status}: ${errText}`);
     }
-    
-    const json = await resp.json();
-    const full = json.choices?.[0]?.message?.content || '';
 
-    return Response.json({ content: sanitizeFences(full) });
+    // Proxy the SSE stream directly back to the client
+    return new Response(resp.body, {
+      status: 200,
+      headers: {
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-cache',
+        'Connection': 'keep-alive'
+      }
+    });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }

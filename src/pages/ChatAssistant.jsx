@@ -164,17 +164,104 @@ export default function ChatAssistant() {
     abortRef.current = controller;
 
     try {
-      const functionName = model.startsWith('deepseek') ? 'externalStream' : 'chatStream';
-      const res = await base44.functions.invoke(
-        functionName,
-        { messages: next, model, smas_enabled: smas },
-        { signal: controller.signal }
-      );
-      if (controller.signal.aborted) return;
-      const content = res.data?.content || '(no response)';
-      const updated = [...next, { role: 'assistant', content, timestamp: new Date().toISOString() }];
-      setMessages(updated);
-      scheduleSave(updated);
+      const isDeepSeek = model.startsWith('deepseek');
+      const functionName = isDeepSeek ? 'externalStream' : 'chatStream';
+
+      if (isDeepSeek) {
+        // True live streaming for DeepSeek via raw fetch
+        const res = await base44.functions.fetch(functionName, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ messages: next, model, smas_enabled: smas }),
+          signal: controller.signal
+        });
+
+        if (!res.ok) {
+          const errText = await res.text();
+          throw new Error(`API ${res.status}: ${errText}`);
+        }
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder('utf-8');
+        let buffer = '';
+        let fullThink = '';
+        let fullContent = '';
+
+        // Add a placeholder message to be updated
+        setMessages(prev => [...prev, { role: 'assistant', content: '', timestamp: new Date().toISOString() }]);
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          
+          let newlineIdx;
+          while ((newlineIdx = buffer.indexOf('\n')) >= 0) {
+            const line = buffer.slice(0, newlineIdx).trim();
+            buffer = buffer.slice(newlineIdx + 1);
+            if (line.startsWith('data: ') && line !== 'data: [DONE]') {
+              try {
+                const data = JSON.parse(line.substring(6));
+                const delta = data.choices?.[0]?.delta || {};
+                
+                if (delta.reasoning_content) {
+                  fullThink += delta.reasoning_content;
+                }
+                if (delta.content) {
+                  fullContent += delta.content;
+                }
+                
+                let display = '';
+                if (fullThink) {
+                  display += `<think>\n${fullThink}\n</think>\n\n`;
+                }
+                display += fullContent;
+                
+                setMessages(prev => {
+                  const updated = [...prev];
+                  updated[updated.length - 1].content = display;
+                  return updated;
+                });
+              } catch (e) {
+                // Ignore parse errors on partial chunks
+              }
+            }
+          }
+        }
+        
+        // Ensure final state is sanitized and saved
+        setMessages(prev => {
+          const updated = [...prev];
+          const lastMsg = updated[updated.length - 1];
+          // Basic sanitize for fences at the end
+          lastMsg.content = lastMsg.content.replace(/```([a-zA-Z]*)\n?([\s\S]*?)```/g, (_m, lang, body) => {
+            const cleaned = body
+              .replace(/\([^)]*\)/g, '')
+              .replace(/\*\*|__|\*|_/g, '')
+              .split('\n')
+              .filter(line => !/^\s*(Note|Operator.?s? note|Copy this|Paste this|Rien d.autre|Si Suno|This is|Here is)\b/i.test(line))
+              .join('\n')
+              .replace(/\n{3,}/g, '\n\n')
+              .trim();
+            return '```' + (lang || '') + '\n' + cleaned + '\n```';
+          });
+          scheduleSave(updated);
+          return updated;
+        });
+
+      } else {
+        // Standard non-streaming response for Gemini
+        const res = await base44.functions.invoke(
+          functionName,
+          { messages: next, model, smas_enabled: smas },
+          { signal: controller.signal }
+        );
+        if (controller.signal.aborted) return;
+        const content = res.data?.content || '(no response)';
+        const updated = [...next, { role: 'assistant', content, timestamp: new Date().toISOString() }];
+        setMessages(updated);
+        scheduleSave(updated);
+      }
     } catch (e) {
       if (controller.signal.aborted || e.name === 'AbortError' || e.name === 'CanceledError' || e.code === 'ERR_CANCELED') {
         const updated = [...next, { role: 'assistant', content: '⏹ STOPPED — generation cancelled.', timestamp: new Date().toISOString() }];

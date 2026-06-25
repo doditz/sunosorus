@@ -11,8 +11,8 @@ function parseBlocks(text = '') {
   const parts = [];
   let i = 0;
 
-  // Regex that captures either Suno-tagged or fenced blocks.
-  const re = /<<<SUNO:(style|lyrics)>>>([\s\S]*?)<<<END>>>|```([a-zA-Z0-9_-]*)\n?([\s\S]*?)```/g;
+  // Regex that captures Suno-tagged, fenced blocks, and <think> reasoning blocks.
+  const re = /<<<SUNO:(style|lyrics)>>>([\s\S]*?)<<<END>>>|```([a-zA-Z0-9_-]*)\n?([\s\S]*?)```|<think>([\s\S]*?)(?:<\/think>|$)/g;
   let m;
   while ((m = re.exec(text)) !== null) {
     if (m.index > i) {
@@ -28,6 +28,9 @@ function parseBlocks(text = '') {
         tone: kind === 'style' ? 'green' : 'cyan',
         content: m[2].trim(),
       });
+    } else if (m[5] !== undefined) {
+      // Think block
+      parts.push({ type: 'think', content: m[5].trim() });
     } else {
       // Generic fenced block
       const lang = (m[3] || '').toLowerCase();
@@ -64,13 +67,20 @@ export default function ChatMessage({ message }) {
     <div className="flex justify-start">
       <div className="max-w-[85%] rounded-sm px-4 py-2.5 text-sm font-mono border bg-neon-surface/60 border-neon-cyan/40 text-neon-text">
         <div className="text-[9px] text-neon-cyan mb-1 tracking-widest">▶ NEURONAS</div>
-        {parts.map((p, i) =>
-          p.type === 'text' ? (
-            <div key={i} className="whitespace-pre-wrap break-words">{p.content}</div>
-          ) : (
-            <CopyBox key={i} label={p.label} tone={p.tone} content={p.content} />
-          )
-        )}
+        {parts.map((p, i) => {
+          if (p.type === 'text') {
+            return <div key={i} className="whitespace-pre-wrap break-words">{p.content}</div>;
+          }
+          if (p.type === 'think') {
+            return (
+              <div key={i} className="my-3 pl-3 border-l border-neon-muted/40 text-neon-muted italic text-xs whitespace-pre-wrap break-words">
+                <div className="text-[9px] uppercase tracking-widest mb-1 text-neon-muted/70">▶ DeepSeek Reasoning</div>
+                {p.content}
+              </div>
+            );
+          }
+          return <CopyBox key={i} label={p.label} tone={p.tone} content={p.content} />;
+        })}
       </div>
     </div>
   );
