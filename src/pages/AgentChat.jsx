@@ -11,6 +11,30 @@ export default function AgentChat() {
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const scrollRef = useRef(null);
+  const loggedRef = useRef(new Set());
+  const logTimerRef = useRef(null);
+
+  // Auto-log finalized Suno prompts (two fenced code blocks) into the user's GenerationLog.
+  // Debounced so we only log once the streamed message has settled.
+  const scheduleAutoLog = (msgs) => {
+    if (logTimerRef.current) clearTimeout(logTimerRef.current);
+    logTimerRef.current = setTimeout(() => {
+      const last = [...(msgs || [])].reverse().find(m => m.role === 'assistant' && m.content);
+      if (!last) return;
+      const key = last.id || `${last.content.length}:${last.content.slice(0, 80)}`;
+      if (loggedRef.current.has(key)) return;
+      const blocks = [...last.content.matchAll(/```[a-zA-Z0-9_-]*\n?([\s\S]*?)```/g)].map(x => x[1].trim()).filter(Boolean);
+      if (blocks.length >= 2) {
+        loggedRef.current.add(key);
+        base44.entities.GenerationLog.create({
+          source: 'agent',
+          model: 'suno_composer',
+          style_prompt: blocks[0],
+          lyrics: blocks[1]
+        }).catch(() => {});
+      }
+    }, 1500);
+  };
 
   useEffect(() => {
     (async () => {
@@ -23,6 +47,7 @@ export default function AgentChat() {
     if (!conversation?.id) return;
     const unsubscribe = base44.agents.subscribeToConversation(conversation.id, (data) => {
       setMessages(data.messages || []);
+      scheduleAutoLog(data.messages);
       const last = data.messages?.[data.messages.length - 1];
       if (last?.role === 'assistant' && last.content) setSending(false);
     });
@@ -35,6 +60,12 @@ export default function AgentChat() {
 
   const openConversation = async (id) => {
     const conv = await base44.agents.getConversation(id);
+    // Mark historical messages as already logged so reopening a session doesn't duplicate rows.
+    (conv.messages || []).forEach(m => {
+      if (m.role === 'assistant' && m.content) {
+        loggedRef.current.add(m.id || `${m.content.length}:${m.content.slice(0, 80)}`);
+      }
+    });
     setConversation(conv);
     setMessages(conv.messages || []);
   };

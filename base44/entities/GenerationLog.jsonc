@@ -6,7 +6,8 @@
       "type": "string",
       "enum": [
         "builder",
-        "chat"
+        "chat",
+        "agent"
       ],
       "description": "Where the prompt was finalized."
     },
