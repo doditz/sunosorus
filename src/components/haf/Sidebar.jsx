@@ -1,9 +1,10 @@
 import React from 'react';
-import { MessageSquare, Sliders, Bookmark, BookOpen, Zap, Brain, BarChart3, Library, History, Activity } from 'lucide-react';
+import { MessageSquare, Sliders, Bookmark, BookOpen, Zap, Brain, BarChart3, Library, History, Activity, Bot } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const NAV = [
   { id: 'chat', label: 'CHAT ASSISTANT', icon: MessageSquare, sym: '▶' },
+  { id: 'agent', label: 'COMPOSER AGENT', icon: Bot, sym: '◆' },
   { id: 'builder', label: 'PROMPT BUILDER', icon: Sliders, sym: '◈' },
   { id: 'library', label: 'STYLE LIBRARY', icon: Library, sym: '⬡' },
   { id: 'dashboard', label: 'DASHBOARD', icon: BarChart3, sym: '◎' },
