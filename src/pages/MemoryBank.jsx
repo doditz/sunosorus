@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
-import { Trash2, Power, PowerOff, Brain, RefreshCw, Loader2 } from 'lucide-react';
+import { Trash2, Power, PowerOff, Brain, RefreshCw, Loader2, Plus, Pencil } from 'lucide-react';
 import ConfirmDialog from '@/components/haf/ConfirmDialog';
+import MemoryRuleForm from '@/components/haf/MemoryRuleForm';
 
 const CAT_COLORS = {
   syntax: 'border-neon-green/60 text-neon-green',
@@ -18,6 +19,8 @@ export default function MemoryBank() {
   const [rules, setRules] = useState([]);
   const [loading, setLoading] = useState(true);
   const [confirmDelete, setConfirmDelete] = useState(null);
+  const [formOpen, setFormOpen] = useState(false);
+  const [editingRule, setEditingRule] = useState(null);
 
   const load = async () => {
     setLoading(true);
@@ -43,6 +46,15 @@ export default function MemoryBank() {
     load();
   };
 
+  const saveRule = async (data) => {
+    if (editingRule) {
+      await base44.entities.MemoryRule.update(editingRule.id, data);
+    } else {
+      await base44.entities.MemoryRule.create({ ...data, active: true, source_excerpt: 'Manually added via Memory Bank' });
+    }
+    load();
+  };
+
   return (
     <div className="flex-1 flex flex-col min-h-0 bg-neon-bg">
       <div className="border-b border-neon-cyan/30 px-4 py-3 flex items-center gap-3 bg-neon-surface/40">
@@ -51,7 +63,14 @@ export default function MemoryBank() {
         <span className="text-[10px] font-mono text-neon-muted ml-2">
           {rules.filter(r => r.active).length} ACTIVE / {rules.length} TOTAL
         </span>
-        <div className="ml-auto">
+        <div className="ml-auto flex items-center gap-1">
+          <Button
+            onClick={() => { setEditingRule(null); setFormOpen(true); }}
+            variant="ghost"
+            className="text-neon-green hover:text-neon-green h-7 px-2 text-[10px] font-mono border border-neon-green/40"
+          >
+            <Plus className="w-3 h-3 mr-1.5" /> ADD RULE
+          </Button>
           <Button
             onClick={load}
             variant="ghost"
@@ -110,6 +129,13 @@ export default function MemoryBank() {
 
                   <div className="flex items-center gap-1 shrink-0">
                     <button
+                      onClick={() => { setEditingRule(r); setFormOpen(true); }}
+                      className="h-7 w-7 flex items-center justify-center rounded-sm border border-transparent hover:border-neon-green/40 text-neon-muted hover:text-neon-green"
+                      title="Edit"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                    <button
                       onClick={() => toggle(r)}
                       className="h-7 w-7 flex items-center justify-center rounded-sm border border-transparent hover:border-neon-cyan/40 text-neon-muted hover:text-neon-cyan"
                       title={r.active ? 'Deactivate' : 'Activate'}
@@ -130,6 +156,13 @@ export default function MemoryBank() {
           </div>
         )}
       </div>
+
+      <MemoryRuleForm
+        open={formOpen}
+        onOpenChange={setFormOpen}
+        rule={editingRule}
+        onSave={saveRule}
+      />
 
       <ConfirmDialog
         open={!!confirmDelete}
