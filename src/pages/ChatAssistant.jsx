@@ -6,6 +6,7 @@ import { MODELS } from '@/lib/haf-data';
 import SessionHistory from '@/components/haf/SessionHistory';
 import ContextMeter from '@/components/haf/ContextMeter';
 import ChatMessage from '@/components/haf/ChatMessage';
+import SessionBasePanel from '@/components/haf/SessionBasePanel';
 
 const GREETING = {
   role: 'assistant',
@@ -26,6 +27,8 @@ export default function ChatAssistant() {
   const scrollRef = useRef(null);
   const saveTimer = useRef(null);
   const abortRef = useRef(null);
+  const [base, setBase] = useState({ style: '', lyrics: '' });
+  const baseRef = useRef({ style: '', lyrics: '' });
   // Guards against the async session auto-open clobbering choices the user already made.
   const userTouchedRef = useRef(false);
 
@@ -57,12 +60,17 @@ export default function ChatAssistant() {
     if (s.model) setModel(s.model);
     if (typeof s.smas_enabled === 'boolean') setSmas(s.smas_enabled);
     if (typeof s.memory_enabled === 'boolean') setMemoryEnabled(s.memory_enabled);
+    const b = { style: s.base_style_prompt || '', lyrics: s.base_lyrics || '' };
+    baseRef.current = b;
+    setBase(b);
   };
 
   const newSession = () => {
     setActiveId(null);
     setMessages([GREETING]);
     setInput('');
+    baseRef.current = { style: '', lyrics: '' };
+    setBase({ style: '', lyrics: '' });
   };
 
   const renameSession = async (id, title) => {
@@ -86,13 +94,15 @@ export default function ChatAssistant() {
 
       if (activeId) {
         await base44.entities.ChatSession.update(activeId, {
-          messages: msgs, model, smas_enabled: smas, memory_enabled: memoryEnabled
+          messages: msgs, model, smas_enabled: smas, memory_enabled: memoryEnabled,
+          base_style_prompt: baseRef.current.style, base_lyrics: baseRef.current.lyrics
         });
       } else {
         const firstUser = msgs.find(m => m.role === 'user');
         const title = (firstUser?.content || 'New Session').slice(0, 60);
         const created = await base44.entities.ChatSession.create({
-          title, model, smas_enabled: smas, memory_enabled: memoryEnabled, messages: msgs
+          title, model, smas_enabled: smas, memory_enabled: memoryEnabled, messages: msgs,
+          base_style_prompt: baseRef.current.style, base_lyrics: baseRef.current.lyrics
         });
         setActiveId(created.id);
       }
@@ -108,13 +118,15 @@ export default function ChatAssistant() {
     if (!hasUserMsg) return;
     if (activeId) {
       await base44.entities.ChatSession.update(activeId, {
-        messages, model, smas_enabled: smas, memory_enabled: memoryEnabled
+        messages, model, smas_enabled: smas, memory_enabled: memoryEnabled,
+        base_style_prompt: baseRef.current.style, base_lyrics: baseRef.current.lyrics
       });
     } else {
       const firstUser = messages.find(m => m.role === 'user');
       const title = (firstUser?.content || 'New Session').slice(0, 60);
       const created = await base44.entities.ChatSession.create({
-        title, model, smas_enabled: smas, memory_enabled: memoryEnabled, messages
+        title, model, smas_enabled: smas, memory_enabled: memoryEnabled, messages,
+        base_style_prompt: baseRef.current.style, base_lyrics: baseRef.current.lyrics
       });
       setActiveId(created.id);
     }
@@ -145,8 +157,33 @@ export default function ChatAssistant() {
     scrollRef.current?.scrollTo(0, scrollRef.current.scrollHeight);
   }, [messages, loading]);
 
+  // --- Capture the FIRST style/lyrics base of the session (crash-safe, saved immediately) ---
+  const captureBase = (content) => {
+    const blocks = [...(content || '').matchAll(/```[a-zA-Z0-9_-]*\n?([\s\S]*?)```/g)].map(x => x[1].trim()).filter(Boolean);
+    if (blocks.length === 0) return;
+    const cur = baseRef.current;
+    let style = cur.style, lyrics = cur.lyrics;
+    if (blocks.length >= 2) {
+      if (!style) style = blocks[0];
+      if (!lyrics) lyrics = blocks[1];
+    } else if (/\[[^\]]+\]/.test(blocks[0])) {
+      if (!lyrics) lyrics = blocks[0];
+    } else if (!style) {
+      style = blocks[0];
+    }
+    if (style !== cur.style || lyrics !== cur.lyrics) {
+      const next = { style, lyrics };
+      baseRef.current = next;
+      setBase(next);
+      if (activeId) {
+        base44.entities.ChatSession.update(activeId, { base_style_prompt: style, base_lyrics: lyrics }).catch(() => {});
+      }
+    }
+  };
+
   // --- Auto-log finalized Suno prompts (two fenced blocks) to private history ---
   const logIfPrompt = (content) => {
+    captureBase(content);
     const blocks = [...(content || '').matchAll(/```[a-zA-Z0-9_-]*\n?([\s\S]*?)```/g)].map(x => x[1].trim()).filter(Boolean);
     if (blocks.length >= 2) {
       base44.entities.GenerationLog.create({
@@ -164,6 +201,7 @@ export default function ChatAssistant() {
     const text = input.trim();
     if (!text || loading) return;
     const next = [...messages, { role: 'user', content: text, timestamp: new Date().toISOString() }];
+    captureBase(text);
     const isFirstUserMsg = !activeId && !messages.some(m => m.role === 'user');
     setMessages(next);
     setInput('');
@@ -404,6 +442,20 @@ export default function ChatAssistant() {
             </Button>
           </div>
         </div>
+
+        {(base.style || base.lyrics) && (
+          <SessionBasePanel
+            base={base}
+            onClear={() => {
+              const empty = { style: '', lyrics: '' };
+              baseRef.current = empty;
+              setBase(empty);
+              if (activeId) {
+                base44.entities.ChatSession.update(activeId, { base_style_prompt: '', base_lyrics: '' }).catch(() => {});
+              }
+            }}
+          />
+        )}
 
         {/* Messages */}
         <div ref={scrollRef} className="flex-1 overflow-y-auto p-6 space-y-4 scan-lines">

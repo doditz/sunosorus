@@ -19,6 +19,14 @@
       "default": true,
       "description": "Whether to apply Sparse Memory rules for this session"
     },
+    "base_style_prompt": {
+      "type": "string",
+      "description": "First style prompt established in this session (crash-safe base)."
+    },
+    "base_lyrics": {
+      "type": "string",
+      "description": "First lyrics established in this session (crash-safe base)."
+    },
     "messages": {
       "type": "array",
       "description": "Chat message history",
