@@ -8,7 +8,7 @@ const EXTRACTION_SCHEMA = {
   properties: {
     is_correction: {
       type: 'boolean',
-      description: 'True only if the user is correcting a mistake in the previous assistant output.'
+      description: 'True if the user is correcting a mistake in the previous assistant output, OR explicitly commanding the system to remember something.'
     },
     rules: {
       type: 'array',
@@ -47,8 +47,10 @@ Deno.serve(async (req) => {
 
     const extraction = await base44.integrations.Core.InvokeLLM({
       prompt: `You are a rule-extraction engine for a music prompt-engineering app (Suno v5.5 + NEURONAS µSMAS).
-Analyze the following exchange. ONLY extract rules if the USER is correcting a real mistake the ASSISTANT made.
-Convert each correction into a terse imperative hard rule the model must follow forever.
+Analyze the following exchange. Extract rules in exactly TWO cases:
+1. The USER is correcting a real mistake the ASSISTANT made.
+2. The USER explicitly commands the system to remember something — triggers include: "remember this", "remember that", "note this", "rappelle-toi", "rappelle toi de", "souviens-toi", "retiens", "n'oublie pas". In this case set is_correction=true and convert what they want remembered into a rule.
+Convert each item into a terse imperative hard rule the model must follow forever.
 
 Examples of good rules:
 - "In Suno lyrics, anything outside [brackets] will be sung — never use parentheses or prose for instrumental cues."
