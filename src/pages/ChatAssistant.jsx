@@ -26,6 +26,8 @@ export default function ChatAssistant() {
   const scrollRef = useRef(null);
   const saveTimer = useRef(null);
   const abortRef = useRef(null);
+  // Guards against the async session auto-open clobbering choices the user already made.
+  const userTouchedRef = useRef(false);
 
   // --- Session management ---
   const loadSessions = useCallback(async () => {
@@ -42,7 +44,7 @@ export default function ChatAssistant() {
   useEffect(() => {
     (async () => {
       const list = await loadSessions();
-      if (list.length > 0) {
+      if (list.length > 0 && !userTouchedRef.current) {
         openSession(list[0]);
       }
     })();
@@ -332,6 +334,7 @@ export default function ChatAssistant() {
           <select
             value={model}
             onChange={e => {
+              userTouchedRef.current = true;
               const newModel = e.target.value;
               setModel(newModel);
               if (activeId) {
@@ -340,10 +343,11 @@ export default function ChatAssistant() {
             }}
             className="bg-neon-bg border border-neon-cyan/30 rounded-sm px-2 py-1 text-[11px] font-mono text-neon-text focus:outline-none focus:border-neon-green"
           >
-            {MODELS.map(m => <option key={m.id} value={m.id}>{m.label}</option>)}
+            {MODELS.map(m => <option key={m.id} value={m.id} className="bg-neon-bg text-neon-text">{m.label}</option>)}
           </select>
           <button
             onClick={() => {
+              userTouchedRef.current = true;
               const newSmas = !smas;
               setSmas(newSmas);
               if (activeId) {
@@ -428,7 +432,7 @@ export default function ChatAssistant() {
           <div className="flex gap-2">
             <textarea
               value={input}
-              onChange={e => setInput(e.target.value)}
+              onChange={e => { userTouchedRef.current = true; setInput(e.target.value); }}
               onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }}
               placeholder="› Transmit query… (Shift+Enter for newline)"
               rows={2}

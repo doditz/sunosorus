@@ -15,7 +15,7 @@ export default function EngineConfig({ model, onModelChange, smas, onSmasChange,
           onChange={e => onModelChange(e.target.value)}
           className="w-full bg-neon-bg border border-neon-cyan/30 rounded-sm px-3 py-2 text-xs font-mono text-neon-text focus:outline-none focus:border-neon-green"
         >
-          {MODELS.map(m => <option key={m.id} value={m.id}>{m.label}</option>)}
+          {MODELS.map(m => <option key={m.id} value={m.id} className="bg-neon-bg text-neon-text">{m.label}</option>)}
         </select>
       </div>
       <label className="flex items-center justify-between cursor-pointer select-none pt-1">
