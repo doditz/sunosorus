@@ -1,5 +1,5 @@
 import React from 'react';
-import { MessageSquare, Sliders, Bookmark, BookOpen, Zap, Brain, BarChart3, Library, History } from 'lucide-react';
+import { MessageSquare, Sliders, Bookmark, BookOpen, Zap, Brain, BarChart3, Library, History, Activity } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const NAV = [
@@ -11,6 +11,7 @@ const NAV = [
   { id: 'saved', label: 'SAVED PROMPTS', icon: Bookmark, sym: '◉' },
   { id: 'history', label: 'GENERATION HISTORY', icon: History, sym: '◎' },
   { id: 'guide', label: 'REFERENCE GUIDE', icon: BookOpen, sym: '⬡' },
+  { id: 'diag', label: 'SYSTEM DIAG', icon: Activity, sym: '⬢' },
 ];
 
 export default function Sidebar({ active, onChange }) {
