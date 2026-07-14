@@ -187,7 +187,7 @@ export default function ChatAssistant() {
 
       if (isDeepSeek) {
         // True live streaming for DeepSeek via raw fetch
-        const res = await base44.functions.fetch(functionName, {
+        const res = await base44.functions.fetch(`/${functionName}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ messages: next, model, smas_enabled: smas, memory_enabled: memoryEnabled }),
