@@ -7,6 +7,7 @@ import ReferenceGuide from './ReferenceGuide';
 import MemoryBank from './MemoryBank';
 import Dashboard from './Dashboard';
 import StyleLibrary from './StyleLibrary';
+import GenerationHistory from './GenerationHistory';
 
 export default function CompositorStudio() {
   const [active, setActive] = useState('chat');
@@ -28,6 +29,7 @@ export default function CompositorStudio() {
         {active === 'dashboard' && <Dashboard />}
         {active === 'memory' && <MemoryBank />}
         {active === 'saved' && <SavedPrompts />}
+        {active === 'history' && <GenerationHistory />}
         {active === 'guide' && <ReferenceGuide />}
       </main>
     </div>

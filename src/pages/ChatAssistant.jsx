@@ -143,6 +143,20 @@ export default function ChatAssistant() {
     scrollRef.current?.scrollTo(0, scrollRef.current.scrollHeight);
   }, [messages, loading]);
 
+  // --- Auto-log finalized Suno prompts (two fenced blocks) to private history ---
+  const logIfPrompt = (content) => {
+    const blocks = [...(content || '').matchAll(/```[a-zA-Z0-9_-]*\n?([\s\S]*?)```/g)].map(x => x[1].trim()).filter(Boolean);
+    if (blocks.length >= 2) {
+      base44.entities.GenerationLog.create({
+        source: 'chat',
+        model,
+        smas_enabled: smas,
+        style_prompt: blocks[0],
+        lyrics: blocks[1]
+      }).catch(() => {});
+    }
+  };
+
   // --- Send message ---
   const send = async () => {
     const text = input.trim();
@@ -247,6 +261,7 @@ export default function ChatAssistant() {
               .trim();
             return '```' + (lang || '') + '\n' + cleaned + '\n```';
           });
+          logIfPrompt(lastMsg.content);
           scheduleSave(updated);
           return updated;
         });
@@ -260,6 +275,7 @@ export default function ChatAssistant() {
         );
         if (controller.signal.aborted) return;
         const content = res.data?.content || '(no response)';
+        logIfPrompt(content);
         const updated = [...next, { role: 'assistant', content, timestamp: new Date().toISOString() }];
         setMessages(updated);
         scheduleSave(updated);

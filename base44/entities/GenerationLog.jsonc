@@ -1,0 +1,58 @@
+{
+  "name": "GenerationLog",
+  "type": "object",
+  "properties": {
+    "source": {
+      "type": "string",
+      "enum": [
+        "builder",
+        "chat"
+      ],
+      "description": "Where the prompt was finalized."
+    },
+    "genre": {
+      "type": "string"
+    },
+    "bpm": {
+      "type": "number"
+    },
+    "model": {
+      "type": "string",
+      "description": "LLM model used at generation time."
+    },
+    "smas_enabled": {
+      "type": "boolean",
+      "default": false
+    },
+    "style_prompt": {
+      "type": "string"
+    },
+    "lyrics": {
+      "type": "string"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "source",
+    "style_prompt"
+  ],
+  "rls": {
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "read": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "created_by_id": "{{user.id}}"
+    },
+    "delete": {
+      "created_by_id": "{{user.id}}"
+    }
+  }
+}

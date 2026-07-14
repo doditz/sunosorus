@@ -91,6 +91,15 @@ export default function PromptBuilder({ preset }) {
       if (res.data?.result) {
         setResult(res.data.result);
         setResultKey(k => k + 1);
+        // Auto-log every finalized generation to the private per-user history.
+        if (res.data.result.style_prompt) {
+          base44.entities.GenerationLog.create({
+            source: 'builder',
+            genre, bpm, model, smas_enabled: smas, tags: allTags,
+            style_prompt: res.data.result.style_prompt,
+            lyrics: res.data.result.lyrics || ''
+          }).catch(() => {});
+        }
       }
     } catch (e) {
       console.error(e);
