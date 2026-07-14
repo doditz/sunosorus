@@ -1,10 +1,11 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
+import { SUNO_KNOWLEDGE } from '../suno_knowledge.ts';
 
 function todayISO() {
   return new Date().toISOString().slice(0, 10);
 }
 
-function buildSystemPrompt(smasEnabled, memoryRules = [], modelId = 'unknown') {
+function buildSystemPrompt(smasEnabled, memoryRules = [], modelId = 'unknown', knowledge = '') {
   const identity = `=== HARD IDENTITY FACTS — NON-NEGOTIABLE ===
 Today's date is ${todayISO()}. We are in 2026.
 You are being invoked via the Base44 platform on the upstream model endpoint: "${modelId}".
@@ -76,7 +77,9 @@ These rules were earned the hard way. VIOLATING THEM = FAILURE. Obey them before
 ${memoryRules.map((r, i) => `${i + 1}. [${r.category}] ${r.rule}`).join('\n')}
 === END SPARSE MEMORY ===` : '';
 
-  return base + (smasEnabled ? smas : '') + memory;
+  const kbText = knowledge ? `\n\n=== SUNO v5.5 ARCHITECTURE & PROMPT KNOWLEDGE BASE ===\n${knowledge}\n=== END KNOWLEDGE BASE ===\n` : '';
+
+  return base + (smasEnabled ? smas : '') + memory + kbText;
 }
 
 function sanitizeFences(content) {
@@ -110,7 +113,16 @@ Deno.serve(async (req) => {
         20
       );
     }
-    const system = buildSystemPrompt(smas_enabled, rules || [], model);
+    
+    let knowledgeBase = '';
+    try {
+      const kbRes = await base44.functions.invoke('getKnowledge');
+      knowledgeBase = kbRes.data?.knowledge || '';
+    } catch (e) {
+      console.warn("Failed to load knowledge base:", e);
+    }
+
+    const system = buildSystemPrompt(smas_enabled, rules || [], model, knowledgeBase);
 
     const apiKey = Deno.env.get('DEEEPSEEK_API_KEY');
     if (!apiKey) throw new Error('DEEEPSEEK_API_KEY secret is not set');

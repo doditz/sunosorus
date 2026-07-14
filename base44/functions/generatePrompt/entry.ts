@@ -1,7 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
 // NEURONAS µSMAS system prompt builder
-function buildSystemPrompt({ smasEnabled, quebecois, memoryRules = [] }) {
+function buildSystemPrompt({ smasEnabled, quebecois, memoryRules = [], knowledge = '' }) {
   const base = `You are the Suno H.A.F. Compositor v5.5 prompt engine for the "Humans Are Failing" music project.
 You translate raw musical intention into Suno v5.5 API-compliant prompts (lyrics + style).
 
@@ -40,7 +40,9 @@ These rules were earned the hard way. VIOLATING THEM = FAILURE. Obey them before
 ${memoryRules.map((r, i) => `${i + 1}. [${r.category}] ${r.rule}`).join('\n')}
 === END SPARSE MEMORY ===` : '';
 
-  return base + (smasEnabled ? smas : '') + (quebecois ? qc : '') + memory;
+  const kbText = knowledge ? `\n\n=== SUNO v5.5 ARCHITECTURE & PROMPT KNOWLEDGE BASE ===\n${knowledge}\n=== END KNOWLEDGE BASE ===\n` : '';
+
+  return base + (smasEnabled ? smas : '') + (quebecois ? qc : '') + memory + kbText;
 }
 
 function buildUserPrompt(params) {
@@ -122,7 +124,16 @@ Deno.serve(async (req) => {
         20
       );
     }
-    const systemPrompt = buildSystemPrompt({ smasEnabled: smas_enabled, quebecois, memoryRules: rules || [] });
+    
+    let knowledgeBase = '';
+    try {
+      const kbRes = await base44.functions.invoke('getKnowledge');
+      knowledgeBase = kbRes.data?.knowledge || '';
+    } catch (e) {
+      console.warn("Failed to load knowledge base:", e);
+    }
+
+    const systemPrompt = buildSystemPrompt({ smasEnabled: smas_enabled, quebecois, memoryRules: rules || [], knowledge: knowledgeBase });
     const userPrompt = buildUserPrompt(params);
 
     let result;

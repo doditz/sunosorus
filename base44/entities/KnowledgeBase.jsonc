@@ -1,0 +1,16 @@
+{
+  "name": "KnowledgeBase",
+  "type": "object",
+  "properties": {
+    "key": {
+      "type": "string"
+    },
+    "content": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "key",
+    "content"
+  ]
+}
