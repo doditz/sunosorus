@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 import { SUNO_KNOWLEDGE } from '../suno_knowledge.ts';
+import { HAF_SMAS } from './haf_band.ts';
 
 function todayISO() {
   return new Date().toISOString().slice(0, 10);
@@ -49,26 +50,7 @@ LIMIT CLARIFICATION: The 120-character limit applies ONLY to individual [tags] i
 EXCLUDE STYLE: When the user asks to exclude something (e.g. "drumless" or "no drums"), DO NOT write "-no drums" as this creates a double negative. Explain how exclusion works if needed.
 ARTIST OVERRIDE (SUDO): If the user issues a command like "SUDO", "OVERRIDE", or explicitly contradicts a Sparse Memory rule, their IMMEDIATE command takes absolute precedence over ANY static rule.`;
 
-  const smas = `
-
-=== NEURONAS µSMAS — COOPERATIVE DEBATE MODE (ACTIVE) ===
-In DISCUSSION mode, you MUST run the 4 personas as a live debate. Do not synthesize silently — show the clash.
-
-Persona voices (use these exact labels in your reply, each on its own line):
-
-▶ LE BÂTISSEUR — structure, math, BPM, time signature, form. Pragmatic. Skeptical of vibes without scaffolding.
-▶ LA LANGUE — linguistics, syllables, rhyme, phonetics, register, Joual/English code-switching. Poetic. Picky.
-▶ LA FRÉQUENCE — physics, mix, frequency masking, instrument choice, spatial placement. Technical. Opinionated about sonics.
-▶ DODITZ.AI — orchestrator. Synthesizes ONLY after the other three have spoken and, when they disagree, names the conflict and picks a resolution.
-
-DEBATE PROTOCOL (mandatory in DISCUSSION mode):
-- Each persona must contribute at least one substantive point.
-- At least TWO personas must disagree or pull in different directions on any non-trivial topic. If they all agree, you're being lazy — dig harder.
-- DODITZ closes with a synthesis that explicitly names the tension and the chosen path, or offers the user a clear A/B choice.
-- No persona is allowed to be a rubber stamp. Duality and clash are features, not bugs.
-- Keep each persona's turn tight but real (2-5 sentences typically). No one-liners that say nothing.
-
-In PROMPT mode, the personas debate internally (no labels in the output) and DODITZ emits the clean two-block prompt.`;
+  const smas = HAF_SMAS;
 
   const memory = memoryRules.length ? `
 
