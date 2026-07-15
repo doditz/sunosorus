@@ -1,12 +1,12 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
-import { HAF_SMAS } from './haf_band.ts';
+import { buildSmasBlock } from './haf_band.ts';
 
 // Today's date for grounding — prevents models from claiming pre-2025 training cutoffs as "current".
 function todayISO() {
   return new Date().toISOString().slice(0, 10);
 }
 
-function buildSystemPrompt(smasEnabled, memoryRules = [], modelId = 'unknown', knowledge = '') {
+function buildSystemPrompt(smasEnabled, memoryRules = [], modelId = 'unknown', knowledge = '', smasBlock = '') {
   const identity = `=== HARD IDENTITY FACTS — NON-NEGOTIABLE ===
 Today's date is ${todayISO()}. We are in 2026.
 You are being invoked via the Base44 platform on the upstream model endpoint: "${modelId}".
@@ -50,7 +50,7 @@ LIMIT CLARIFICATION: The 120-character limit applies ONLY to individual [tags] i
 EXCLUDE STYLE: When the user asks to exclude something (e.g. "drumless" or "no drums"), DO NOT write "-no drums" as this creates a double negative. Explain how exclusion works if needed.
 ARTIST OVERRIDE (SUDO): If the user issues a command like "SUDO", "OVERRIDE", or explicitly contradicts a Sparse Memory rule, their IMMEDIATE command takes absolute precedence over ANY static rule.`;
 
-  const smas = HAF_SMAS;
+  const smas = smasBlock;
 
   const memory = memoryRules.length ? `
 
@@ -86,7 +86,13 @@ Deno.serve(async (req) => {
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const { messages, model, smas_enabled, memory_enabled = true } = await req.json();
+    const { messages, model, smas_enabled, memory_enabled = true, personas = [] } = await req.json();
+
+    let smasBlock = '';
+    if (smas_enabled) {
+      const personaRecords = await base44.entities.Persona.filter({ active: true }, '-created_date', 50).catch(() => []);
+      smasBlock = buildSmasBlock(personaRecords || [], personas);
+    }
 
     let rules = [];
     if (memory_enabled) {
@@ -105,7 +111,7 @@ Deno.serve(async (req) => {
       console.warn("Failed to load knowledge base:", e);
     }
 
-    const system = buildSystemPrompt(smas_enabled, rules || [], model, knowledgeBase);
+    const system = buildSystemPrompt(smas_enabled, rules || [], model, knowledgeBase, smasBlock);
 
     const history = (messages || [])
       .map(m => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content}`)

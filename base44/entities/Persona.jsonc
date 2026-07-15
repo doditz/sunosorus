@@ -1,0 +1,43 @@
+{
+  "name": "Persona",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Persona label used in debate output (e.g. THUNDERBEARD)."
+    },
+    "role": {
+      "type": "string",
+      "description": "Band/council role."
+    },
+    "race_class": {
+      "type": "string",
+      "description": "Fantasy race/class flavor."
+    },
+    "expertise": {
+      "type": "string",
+      "description": "What this persona is authoritative about."
+    },
+    "bias": {
+      "type": "string",
+      "description": "The persona's angle/instinct \u2014 the source of real friction."
+    },
+    "catchphrase": {
+      "type": "string"
+    },
+    "active": {
+      "type": "boolean",
+      "default": true,
+      "description": "Inactive personas are excluded from the selection pool."
+    },
+    "is_core": {
+      "type": "boolean",
+      "default": true,
+      "description": "Core band member (default roster) vs. added persona."
+    }
+  },
+  "required": [
+    "name",
+    "expertise"
+  ]
+}

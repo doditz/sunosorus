@@ -7,6 +7,7 @@ import SessionHistory from '@/components/haf/SessionHistory';
 import ContextMeter from '@/components/haf/ContextMeter';
 import ChatMessage from '@/components/haf/ChatMessage';
 import SessionBasePanel from '@/components/haf/SessionBasePanel';
+import PersonaSelector from '@/components/haf/PersonaSelector';
 import { fetchFunctionStream } from '@/lib/functions-fetch';
 
 const GREETING = {
@@ -24,6 +25,8 @@ export default function ChatAssistant() {
   const [model, setModel] = useState('gemini_3_1_pro');
   const [smas, setSmas] = useState(true);
   const [memoryEnabled, setMemoryEnabled] = useState(true);
+  const [personaList, setPersonaList] = useState([]);
+  const [selectedPersonas, setSelectedPersonas] = useState([]);
   const [savedFlash, setSavedFlash] = useState(false);
   const scrollRef = useRef(null);
   const saveTimer = useRef(null);
@@ -43,6 +46,10 @@ export default function ChatAssistant() {
     setSessions(list);
     setSessionsLoading(false);
     return list;
+  }, []);
+
+  useEffect(() => {
+    base44.entities.Persona.filter({ active: true }).then(setPersonaList).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -229,7 +236,7 @@ export default function ChatAssistant() {
         // True live streaming for DeepSeek via raw fetch on the gateway's full API route
         const res = await fetchFunctionStream(
           functionName,
-          { messages: next, model, smas_enabled: smas, memory_enabled: memoryEnabled },
+          { messages: next, model, smas_enabled: smas, memory_enabled: memoryEnabled, personas: selectedPersonas },
           controller.signal
         );
 
@@ -311,7 +318,7 @@ export default function ChatAssistant() {
         // Standard non-streaming response for Gemini
         const res = await base44.functions.invoke(
           functionName,
-          { messages: next, model, smas_enabled: smas, memory_enabled: memoryEnabled },
+          { messages: next, model, smas_enabled: smas, memory_enabled: memoryEnabled, personas: selectedPersonas },
           { signal: controller.signal }
         );
         if (controller.signal.aborted) return;
@@ -402,6 +409,13 @@ export default function ChatAssistant() {
           >
             <Users className="w-3 h-3" /> µSMAS
           </button>
+          {smas && (
+            <PersonaSelector
+              personas={personaList}
+              selected={selectedPersonas}
+              onChange={setSelectedPersonas}
+            />
+          )}
           <button
             onClick={() => {
               const newMem = !memoryEnabled;
