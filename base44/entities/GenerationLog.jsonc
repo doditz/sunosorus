@@ -11,6 +11,10 @@
       ],
       "description": "Where the prompt was finalized."
     },
+    "session_id": {
+      "type": "string",
+      "description": "ChatSession id this prompt was finalized in (chat source only)."
+    },
     "genre": {
       "type": "string"
     },

@@ -188,6 +188,7 @@ export default function ChatAssistant() {
     if (blocks.length >= 2) {
       base44.entities.GenerationLog.create({
         source: 'chat',
+        session_id: activeId || undefined,
         model,
         smas_enabled: smas,
         style_prompt: blocks[0],
