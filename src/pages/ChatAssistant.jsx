@@ -7,6 +7,7 @@ import SessionHistory from '@/components/haf/SessionHistory';
 import ContextMeter from '@/components/haf/ContextMeter';
 import ChatMessage from '@/components/haf/ChatMessage';
 import SessionBasePanel from '@/components/haf/SessionBasePanel';
+import { fetchFunctionStream } from '@/lib/functions-fetch';
 
 const GREETING = {
   role: 'assistant',
@@ -225,13 +226,12 @@ export default function ChatAssistant() {
       const functionName = isDeepSeek ? 'externalStream' : 'chatStream';
 
       if (isDeepSeek) {
-        // True live streaming for DeepSeek via raw fetch
-        const res = await base44.functions.fetch(`/${functionName}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ messages: next, model, smas_enabled: smas, memory_enabled: memoryEnabled }),
-          signal: controller.signal
-        });
+        // True live streaming for DeepSeek via raw fetch on the gateway's full API route
+        const res = await fetchFunctionStream(
+          functionName,
+          { messages: next, model, smas_enabled: smas, memory_enabled: memoryEnabled },
+          controller.signal
+        );
 
         if (!res.ok) {
           const errText = await res.text();
