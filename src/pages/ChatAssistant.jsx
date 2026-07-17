@@ -8,6 +8,7 @@ import ContextMeter from '@/components/haf/ContextMeter';
 import ChatMessage from '@/components/haf/ChatMessage';
 import SessionBasePanel from '@/components/haf/SessionBasePanel';
 import PersonaSelector from '@/components/haf/PersonaSelector';
+import TempSlider from '@/components/haf/TempSlider';
 import { fetchFunctionStream } from '@/lib/functions-fetch';
 
 const GREETING = {
@@ -26,6 +27,7 @@ export default function ChatAssistant() {
   const [smas, setSmas] = useState(true);
   const [stayInDebate, setStayInDebate] = useState(false);
   const [memoryEnabled, setMemoryEnabled] = useState(true);
+  const [temperature, setTemperature] = useState(0.62);
   const [personaList, setPersonaList] = useState([]);
   const [selectedPersonas, setSelectedPersonas] = useState([]);
   const [savedFlash, setSavedFlash] = useState(false);
@@ -70,6 +72,7 @@ export default function ChatAssistant() {
     if (typeof s.smas_enabled === 'boolean') setSmas(s.smas_enabled);
     if (typeof s.stay_in_debate === 'boolean') setStayInDebate(s.stay_in_debate);
     if (typeof s.memory_enabled === 'boolean') setMemoryEnabled(s.memory_enabled);
+    setTemperature(typeof s.temperature === 'number' ? s.temperature : 0.62);
     const b = { style: s.base_style_prompt || '', lyrics: s.base_lyrics || '' };
     baseRef.current = b;
     setBase(b);
@@ -104,14 +107,14 @@ export default function ChatAssistant() {
 
       if (activeId) {
         await base44.entities.ChatSession.update(activeId, {
-          messages: msgs, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled,
+          messages: msgs, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, temperature,
           base_style_prompt: baseRef.current.style, base_lyrics: baseRef.current.lyrics
         });
       } else {
         const firstUser = msgs.find(m => m.role === 'user');
         const title = (firstUser?.content || 'New Session').slice(0, 60);
         const created = await base44.entities.ChatSession.create({
-          title, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, messages: msgs,
+          title, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, temperature, messages: msgs,
           base_style_prompt: baseRef.current.style, base_lyrics: baseRef.current.lyrics
         });
         setActiveId(created.id);
@@ -120,7 +123,7 @@ export default function ChatAssistant() {
       setSavedFlash(true);
       setTimeout(() => setSavedFlash(false), 1200);
     }, 800);
-  }, [activeId, model, smas, stayInDebate, memoryEnabled, loadSessions]);
+  }, [activeId, model, smas, stayInDebate, memoryEnabled, temperature, loadSessions]);
 
   const saveNow = async () => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
@@ -128,14 +131,14 @@ export default function ChatAssistant() {
     if (!hasUserMsg) return;
     if (activeId) {
       await base44.entities.ChatSession.update(activeId, {
-        messages, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled,
+        messages, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, temperature,
         base_style_prompt: baseRef.current.style, base_lyrics: baseRef.current.lyrics
       });
     } else {
       const firstUser = messages.find(m => m.role === 'user');
       const title = (firstUser?.content || 'New Session').slice(0, 60);
       const created = await base44.entities.ChatSession.create({
-        title, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, messages,
+        title, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, temperature, messages,
         base_style_prompt: baseRef.current.style, base_lyrics: baseRef.current.lyrics
       });
       setActiveId(created.id);
@@ -149,7 +152,7 @@ export default function ChatAssistant() {
     const active = sessions.find(s => s.id === activeId);
     const payload = {
       title: active?.title || 'Untitled',
-      model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled,
+      model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, temperature,
       exported_at: new Date().toISOString(),
       messages
     };
@@ -238,7 +241,7 @@ export default function ChatAssistant() {
         // True live streaming for DeepSeek via raw fetch on the gateway's full API route
         const res = await fetchFunctionStream(
           functionName,
-          { messages: next, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, personas: selectedPersonas },
+          { messages: next, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, temperature, personas: selectedPersonas },
           controller.signal
         );
 
@@ -320,7 +323,7 @@ export default function ChatAssistant() {
         // Standard non-streaming response for Gemini
         const res = await base44.functions.invoke(
           functionName,
-          { messages: next, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, personas: selectedPersonas },
+          { messages: next, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, temperature, personas: selectedPersonas },
           { signal: controller.signal }
         );
         if (controller.signal.aborted) return;
@@ -455,6 +458,16 @@ export default function ChatAssistant() {
           >
             <Brain className="w-3 h-3" /> SPARSE MEMORY
           </button>
+          <TempSlider
+            value={temperature}
+            onChange={(v) => {
+              userTouchedRef.current = true;
+              setTemperature(v);
+              if (activeId) {
+                base44.entities.ChatSession.update(activeId, { temperature: v }).catch(() => {});
+              }
+            }}
+          />
 
           <div className="ml-auto flex items-center gap-3">
             <ContextMeter messages={messages} model={model} />

@@ -85,7 +85,8 @@ Deno.serve(async (req) => {
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const { messages, model, smas_enabled, memory_enabled = true, personas = [], stay_in_debate = false } = await req.json();
+    const { messages, model, smas_enabled, memory_enabled = true, personas = [], stay_in_debate = false, temperature } = await req.json();
+    const temp = (typeof temperature === 'number' && temperature >= 0 && temperature <= 1.5) ? temperature : 0.62;
 
     let smasBlock = '';
     if (smas_enabled) {
@@ -136,7 +137,7 @@ Deno.serve(async (req) => {
         model: upstreamModel,
         messages: payload,
         max_tokens: 8192,
-        temperature: 0.7,
+        temperature: temp,
         stream: true
       })
     });
