@@ -114,6 +114,8 @@ Deno.serve(async (req) => {
         continuous_block_present: smasBlock.includes('CONTINUOUS DEBATE MODE — ACTIVE'),
         header_continuous_on: smasBlock.includes('CONTINUOUS DEBATE: ON'),
         lineup_mode: smasBlock.includes('LINEUP MODE: LOCKED') ? 'LOCKED' : (smasBlock.includes('LINEUP MODE: AUTO') ? 'AUTO' : 'NONE'),
+        anti_echo_rule_present: smasBlock.includes('ANTI-ECHO PROTOCOL'),
+        anti_echo_seated: /■ (PUNK_FACE|ATYP_COMPOSER|CRIT_LYRIC|BOUNDARY_PUSH|GAUNTLET)/.test(smasBlock.split('BENCH (')[0]),
         smas_block_chars: smasBlock.length
       });
     }

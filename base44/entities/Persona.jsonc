@@ -35,7 +35,8 @@
         "band",
         "core",
         "specialist",
-        "engine"
+        "engine",
+        "atypical_critical"
       ]
     },
     "priority": {
@@ -129,6 +130,24 @@
         },
         "entropy_contribution": {
           "type": "number"
+        }
+      }
+    },
+    "critical_thinker_mode": {
+      "type": "object",
+      "description": "Anti-echo critical posture: what this persona attacks, how, and its hard limit.",
+      "properties": {
+        "targets": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "method": {
+          "type": "string"
+        },
+        "never": {
+          "type": "string"
         }
       }
     },

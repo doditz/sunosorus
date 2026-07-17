@@ -37,7 +37,8 @@ function personaBlock(p) {
     `  activates_on: ${fmtList(p.activation_conditions)}`,
     `  compatible: ${fmtList(p.compatible_personas)} | inhibited_by: ${fmtList(p.inhibited_by)}`,
     `  gc_harmonizer: centroid=${gc.centroid_weight ?? '—'} synergy=${gc.synergy_factor ?? '—'} entropy=${gc.entropy_contribution ?? '—'}`,
-    `  contributes: ${fmtList(p.output_contribution)}`
+    `  contributes: ${fmtList(p.output_contribution)}`,
+    ...(p.critical_thinker_mode ? [`  critical_mode: targets=${fmtList(p.critical_thinker_mode.targets)} | method=${p.critical_thinker_mode.method || '—'} | never=${p.critical_thinker_mode.never || '—'}`] : [])
   ].join('\n');
 }
 
@@ -66,6 +67,27 @@ export function buildSmasBlock(records = [], selectedNames = [], stayInDebate = 
     lineup = (defaults.length > 0 ? defaults : [...pool].sort((a, b) => (b.activation_weight || 0) - (a.activation_weight || 0)))
       .slice(0, MAX_ACTIVE);
     mode = 'AUTO';
+  }
+
+  // ANTI-ECHO GUARANTEE: at least one atypical_critical voice is always seated (both AUTO and LOCKED).
+  if (!lineup.some(p => p.type === 'atypical_critical')) {
+    const critics = pool
+      .filter(p => p.type === 'atypical_critical')
+      .sort((a, b) => (b.activation_weight || 0) - (a.activation_weight || 0));
+    if (critics.length > 0) {
+      if (lineup.length >= MAX_ACTIVE) {
+        const alwaysIds = new Set(alwaysOn.map(idOf));
+        let dropIdx = -1;
+        let dropW = Infinity;
+        lineup.forEach((p, i) => {
+          const w = p.activation_weight || 0;
+          if (!alwaysIds.has(idOf(p)) && w < dropW) { dropW = w; dropIdx = i; }
+        });
+        if (dropIdx >= 0) lineup[dropIdx] = critics[0];
+      } else {
+        lineup.push(critics[0]);
+      }
+    }
   }
 
   const lineupIds = new Set(lineup.map(idOf));
@@ -115,6 +137,22 @@ OPERATING RULES — SMAS V4.1:
 8. DODITZ.AI arbitrates on FACT and COMMON SENSE first, persona bias second. Principled decision — never averaged mush. Concede on facts, hold on taste.
 9. Hemisphere balance: every debate must include at least one LEFT and one RIGHT voice. GATE moderates.
 10. Temperature discipline: high-creativity members (temp > 0.7) propose; high-analytical members (analytical > 0.8) verify; GATE decides.
+11. ANTI-ECHO PROTOCOL (always armed): one atypical_critical member is ALWAYS seated — never benched, even in LOCKED mode.
+    - CONVERGENCE CURVE: agreement earned through real pushes at a SLOW-TO-MODERATE pace is the goal. Reaching consensus while pushing IS the intent — do not fight healthy convergence.
+    - ECHO ALERT: if consensus forms drastically fast (R1 positions already aligned, or R2 challenges are cosmetic instead of genuine), the seated atypical_critical member MUST declare **ANTI-ECHO ALERT** and attack the strongest shared assumption on the spot.
+    - REAL-TIME SWITCH: after an ECHO ALERT, on the NEXT user input the anti-echo seat rotates to a DIFFERENT atypical_critical member (if none remain, the most friction-generating bench member). Announce it as **ANTI-ECHO SWAP: OUT <id> / IN <id>** and reopen the weakest agreed point before anything else. This swap overrides LOCKED mode for that one seat.
+    - Each atypical_critical member fights per its critical_thinker_mode: attack only its targets, use its method, never cross its "never" line.
+
+ATYPICAL CRITICAL BLOCK — role: inject_cognitive_friction_and_nonstandard_artistry
+IDs: PUNK_FACE, ATYP_COMPOSER, CRIT_LYRIC, BOUNDARY_PUSH, GAUNTLET
+Team balance: ATYP_COMPOSER=STRUCTURE; PUNK_FACE+CRIT_LYRIC=FEEL; BOUNDARY_PUSH+GAUNTLET=GATE
+Activation policy (situational, applied by DODITZ.AI):
+  - draft_too_safe → PUNK_FACE, BOUNDARY_PUSH
+  - form_template → ATYP_COMPOSER
+  - lyrics_shallow → CRIT_LYRIC, GAUNTLET
+  - concept_album → GAUNTLET, CRIT_LYRIC, ATYP_COMPOSER
+  - dopamine_drop → PUNK_FACE, BOUNDARY_PUSH, ARRHYTHMIC_DEVIL
+Hard limits: max 3 block members on top of the band lineup; NEVER all five at once unless mode is DEEP AND the operator explicitly asks.
 
 SWAP TABLES — INSTRUMENT UNIQUENESS (enforced by SWAP_ENGINE, logged as swap_log):
 ${swapText}
