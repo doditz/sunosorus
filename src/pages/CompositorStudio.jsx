@@ -10,6 +10,7 @@ import Dashboard from './Dashboard';
 import StyleLibrary from './StyleLibrary';
 import GenerationHistory from './GenerationHistory';
 import SystemDiag from './SystemDiag';
+import AppSettings from './AppSettings';
 
 export default function CompositorStudio() {
   const [active, setActive] = useState('chat');
@@ -35,6 +36,7 @@ export default function CompositorStudio() {
         {active === 'history' && <GenerationHistory />}
         {active === 'diag' && <SystemDiag />}
         {active === 'guide' && <ReferenceGuide />}
+        {active === 'settings' && <AppSettings />}
       </main>
     </div>
   );

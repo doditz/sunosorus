@@ -11,6 +11,7 @@ import PersonaSelector from '@/components/haf/PersonaSelector';
 import TempSlider from '@/components/haf/TempSlider';
 import { fetchFunctionStream } from '@/lib/functions-fetch';
 import { recordPersonaActivations } from '@/lib/persona-activity';
+import { loadSettings, saveSettingsPatch, getSettingsCache } from '@/lib/user-settings';
 
 const GREETING = {
   role: 'assistant',
@@ -39,6 +40,18 @@ export default function ChatAssistant() {
   const baseRef = useRef({ style: '', lyrics: '' });
   // Guards against the async session auto-open clobbering choices the user already made.
   const userTouchedRef = useRef(false);
+  const tempSaveTimer = useRef(null);
+
+  // Apply the user's saved per-user defaults (Settings & Config module).
+  const applyDefaults = (s) => {
+    if (!s) return;
+    setModel(s.default_model || 'gemini_3_1_pro');
+    setSmas(s.default_smas ?? true);
+    setStayInDebate(s.default_stay_in_debate ?? false);
+    setMemoryEnabled(s.default_memory_enabled ?? true);
+    setTemperature(typeof s.default_temperature === 'number' ? s.default_temperature : 0.62);
+    setSelectedPersonas(Array.isArray(s.default_personas) ? s.default_personas : []);
+  };
 
   // --- Session management ---
   const loadSessions = useCallback(async () => {
@@ -58,6 +71,8 @@ export default function ChatAssistant() {
 
   useEffect(() => {
     (async () => {
+      const s = await loadSettings().catch(() => null);
+      if (s && !userTouchedRef.current) applyDefaults(s);
       const list = await loadSessions();
       if (list.length > 0 && !userTouchedRef.current) {
         openSession(list[0]);
@@ -83,6 +98,7 @@ export default function ChatAssistant() {
     setActiveId(null);
     setMessages([GREETING]);
     setInput('');
+    applyDefaults(getSettingsCache());
     baseRef.current = { style: '', lyrics: '' };
     setBase({ style: '', lyrics: '' });
   };
@@ -391,6 +407,7 @@ export default function ChatAssistant() {
               userTouchedRef.current = true;
               const newModel = e.target.value;
               setModel(newModel);
+              saveSettingsPatch({ default_model: newModel }).catch(() => {});
               if (activeId) {
                 base44.entities.ChatSession.update(activeId, { model: newModel }).catch(() => {});
               }
@@ -404,6 +421,7 @@ export default function ChatAssistant() {
               userTouchedRef.current = true;
               const newSmas = !smas;
               setSmas(newSmas);
+              saveSettingsPatch({ default_smas: newSmas }).catch(() => {});
               if (activeId) {
                 base44.entities.ChatSession.update(activeId, { smas_enabled: newSmas }).catch(() => {});
               }
@@ -421,7 +439,11 @@ export default function ChatAssistant() {
             <PersonaSelector
               personas={personaList}
               selected={selectedPersonas}
-              onChange={setSelectedPersonas}
+              onChange={(sel) => {
+                userTouchedRef.current = true;
+                setSelectedPersonas(sel);
+                saveSettingsPatch({ default_personas: sel }).catch(() => {});
+              }}
             />
           )}
           {smas && (
@@ -430,6 +452,7 @@ export default function ChatAssistant() {
                 userTouchedRef.current = true;
                 const v = !stayInDebate;
                 setStayInDebate(v);
+                saveSettingsPatch({ default_stay_in_debate: v }).catch(() => {});
                 if (activeId) {
                   base44.entities.ChatSession.update(activeId, { stay_in_debate: v }).catch(() => {});
                 }
@@ -448,6 +471,7 @@ export default function ChatAssistant() {
             onClick={() => {
               const newMem = !memoryEnabled;
               setMemoryEnabled(newMem);
+              saveSettingsPatch({ default_memory_enabled: newMem }).catch(() => {});
               if (activeId) {
                 base44.entities.ChatSession.update(activeId, { memory_enabled: newMem }).catch(() => {});
               }
@@ -466,6 +490,8 @@ export default function ChatAssistant() {
             onChange={(v) => {
               userTouchedRef.current = true;
               setTemperature(v);
+              if (tempSaveTimer.current) clearTimeout(tempSaveTimer.current);
+              tempSaveTimer.current = setTimeout(() => saveSettingsPatch({ default_temperature: v }).catch(() => {}), 600);
               if (activeId) {
                 base44.entities.ChatSession.update(activeId, { temperature: v }).catch(() => {});
               }
