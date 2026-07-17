@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Plus, MessageSquare, Pencil, Trash2, Check, X } from 'lucide-react';
+import { Plus, MessageSquare, Pencil, Trash2, Check, X, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import ConfirmDialog from './ConfirmDialog';
 
@@ -7,6 +7,7 @@ export default function SessionHistory({ sessions, activeId, onSelect, onNew, on
   const [editingId, setEditingId] = useState(null);
   const [editValue, setEditValue] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+  const [collapsed, setCollapsed] = useState(false);
 
   const startEdit = (s) => {
     setEditingId(s.id);
@@ -20,6 +21,32 @@ export default function SessionHistory({ sessions, activeId, onSelect, onNew, on
     setEditingId(null);
   };
 
+  if (collapsed) {
+    return (
+      <div className="w-10 shrink-0 border-r border-neon-cyan/30 bg-neon-bg flex flex-col items-center min-h-0 py-2 gap-2">
+        <button
+          onClick={() => setCollapsed(false)}
+          className="p-1.5 text-neon-muted hover:text-neon-cyan rounded-sm hover:bg-neon-surface/50 transition-colors"
+          title="Expand session history"
+        >
+          <PanelLeftOpen className="w-4 h-4" />
+        </button>
+        <button
+          onClick={onNew}
+          className="p-1.5 text-neon-green rounded-sm border border-neon-green/50 bg-neon-green/10 hover:bg-neon-green/20 transition-colors"
+          title="New session"
+        >
+          <Plus className="w-3.5 h-3.5" />
+        </button>
+        <div className="flex-1 flex items-center justify-center">
+          <span className="text-[9px] font-mono text-neon-muted uppercase tracking-widest [writing-mode:vertical-rl]">
+            HISTORY ({sessions.length})
+          </span>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="w-60 shrink-0 border-r border-neon-cyan/30 bg-neon-bg flex flex-col min-h-0">
       <div className="p-3 border-b border-neon-cyan/30">
@@ -31,8 +58,15 @@ export default function SessionHistory({ sessions, activeId, onSelect, onNew, on
         </button>
       </div>
 
-      <div className="px-3 py-2 text-[10px] font-mono text-neon-muted uppercase tracking-wider border-b border-neon-cyan/20">
-        ◈ HISTORY ({sessions.length})
+      <div className="px-3 py-2 text-[10px] font-mono text-neon-muted uppercase tracking-wider border-b border-neon-cyan/20 flex items-center justify-between">
+        <span>◈ HISTORY ({sessions.length})</span>
+        <button
+          onClick={() => setCollapsed(true)}
+          className="p-0.5 text-neon-muted hover:text-neon-cyan rounded-sm transition-colors"
+          title="Collapse session history"
+        >
+          <PanelLeftClose className="w-3.5 h-3.5" />
+        </button>
       </div>
 
       <div className="flex-1 overflow-y-auto p-2 space-y-1">
