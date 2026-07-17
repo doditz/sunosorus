@@ -13,7 +13,7 @@ const NAV = [
   { id: 'history', label: 'HISTORY', icon: History, sym: '◎' },
   { id: 'guide', label: 'REFERENCE GUIDE', icon: BookOpen, sym: '⬡' },
   { id: 'diag', label: 'SYSTEM DIAG', icon: Activity, sym: '⬢' },
-  { id: 'settings', label: 'SETTINGS & CONFIG', icon: Settings, sym: '◈' },
+  { id: 'settings', label: 'SETTINGS', icon: Settings, sym: '◈' },
 ];
 
 export default function Sidebar({ active, onChange }) {
