@@ -47,7 +47,10 @@ function benchLine(p) {
 }
 
 export function buildSmasBlock(records = [], selectedNames = [], stayInDebate = false) {
-  const pool = (records || []).filter(p => p.active !== false);
+  // Dedupe by persona_id (keep first = newest record) to survive accidental duplicate seeds.
+  const dedup = new Map();
+  (records || []).filter(p => p.active !== false).forEach(p => { if (!dedup.has(idOf(p))) dedup.set(idOf(p), p); });
+  const pool = [...dedup.values()];
   if (pool.length === 0) return '';
 
   const alwaysOn = pool.filter(p =>

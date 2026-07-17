@@ -109,7 +109,7 @@ Deno.serve(async (req) => {
 
     let smasBlock = '';
     if (smas_enabled) {
-      const personaRecords = await base44.entities.Persona.filter({ active: true }, '-created_date', 50).catch(() => []);
+      const personaRecords = await base44.entities.Persona.filter({ active: true }, '-created_date', 100).catch(() => []);
       smasBlock = buildSmasBlock(personaRecords || [], personas, stay_in_debate);
     }
 
