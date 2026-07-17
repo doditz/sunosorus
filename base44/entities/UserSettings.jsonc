@@ -32,6 +32,11 @@
         "type": "string"
       },
       "description": "Default council lineup. Empty = AUTO selection."
+    },
+    "timezone": {
+      "type": "string",
+      "default": "America/Toronto",
+      "description": "IANA timezone for all displayed timestamps (default Eastern \u2014 Montr\u00e9al)."
     }
   },
   "rls": {

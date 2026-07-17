@@ -12,6 +12,7 @@ import TempSlider from '@/components/haf/TempSlider';
 import { fetchFunctionStream } from '@/lib/functions-fetch';
 import { recordPersonaActivations } from '@/lib/persona-activity';
 import { loadSettings, saveSettingsPatch, getSettingsCache } from '@/lib/user-settings';
+import { currentTimezone } from '@/lib/time-format';
 
 const GREETING = {
   role: 'assistant',
@@ -258,7 +259,7 @@ export default function ChatAssistant() {
         // True live streaming for DeepSeek via raw fetch on the gateway's full API route
         const res = await fetchFunctionStream(
           functionName,
-          { messages: next, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, temperature, personas: selectedPersonas },
+          { messages: next, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, temperature, timezone: currentTimezone(), personas: selectedPersonas },
           controller.signal
         );
 
@@ -341,7 +342,7 @@ export default function ChatAssistant() {
         // Standard non-streaming response for Gemini
         const res = await base44.functions.invoke(
           functionName,
-          { messages: next, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, temperature, personas: selectedPersonas },
+          { messages: next, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, temperature, timezone: currentTimezone(), personas: selectedPersonas },
           { signal: controller.signal }
         );
         if (controller.signal.aborted) return;

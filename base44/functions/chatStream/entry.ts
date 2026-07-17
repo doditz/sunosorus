@@ -6,6 +6,20 @@ function todayISO() {
   return new Date().toISOString().slice(0, 10);
 }
 
+// "17/07/26, 12:45" in the user's timezone (default Eastern — Montréal).
+function fmtTs(iso, tz) {
+  try {
+    if (!iso) return '';
+    return new Intl.DateTimeFormat('en-GB', {
+      timeZone: tz || 'America/Toronto',
+      day: '2-digit', month: '2-digit', year: '2-digit',
+      hour: '2-digit', minute: '2-digit', hour12: false
+    }).format(new Date(iso));
+  } catch (_e) {
+    return '';
+  }
+}
+
 function buildSystemPrompt(smasEnabled, memoryRules = [], modelId = 'unknown', knowledge = '', smasBlock = '') {
   const identity = `=== HARD IDENTITY FACTS — NON-NEGOTIABLE ===
 Today's date is ${todayISO()}. We are in 2026.
@@ -86,7 +100,7 @@ Deno.serve(async (req) => {
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const { messages, model, smas_enabled, memory_enabled = true, personas = [], stay_in_debate = false, debug_smas = false } = await req.json();
+    const { messages, model, smas_enabled, memory_enabled = true, personas = [], stay_in_debate = false, debug_smas = false, timezone = 'America/Toronto' } = await req.json();
 
     let smasBlock = '';
     if (smas_enabled) {
@@ -121,10 +135,14 @@ Deno.serve(async (req) => {
       console.warn("Failed to load knowledge base:", e);
     }
 
-    const system = buildSystemPrompt(smas_enabled, rules || [], model, knowledgeBase, smasBlock);
+    const nowIso = new Date().toISOString();
+    const firstTs = (messages || []).find(m => m.timestamp)?.timestamp || nowIso;
+    const timeBlock = `\n\n=== SESSION TIME CONTEXT ===\nTimezone: ${timezone}\nSession started: [${fmtTs(firstTs, timezone)}]\nCurrent time: [${fmtTs(nowIso, timezone)}]\nEvery message in the transcript is preceded by its [DD/MM/YY, HH:mm] timestamp. Use this chronology (order, gaps, elapsed time) when reasoning about the session.\n=== END SESSION TIME CONTEXT ===`;
+
+    const system = buildSystemPrompt(smas_enabled, rules || [], model, knowledgeBase, smasBlock) + timeBlock;
 
     const history = (messages || [])
-      .map(m => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content}`)
+      .map(m => `${m.timestamp ? '[' + fmtTs(m.timestamp, timezone) + '] ' : ''}${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content}`)
       .join('\n\n');
     
     const content = await base44.integrations.Core.InvokeLLM({

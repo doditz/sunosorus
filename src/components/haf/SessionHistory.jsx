@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Plus, MessageSquare, Pencil, Trash2, Check, X, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import ConfirmDialog from './ConfirmDialog';
+import { formatTimestamp } from '@/lib/time-format';
 
 export default function SessionHistory({ sessions, activeId, onSelect, onNew, onRename, onDelete, loading }) {
   const [editingId, setEditingId] = useState(null);
@@ -116,7 +117,12 @@ export default function SessionHistory({ sessions, activeId, onSelect, onNew, on
                     )}
                   >
                     <MessageSquare className="w-3 h-3 shrink-0" />
-                    <span className="truncate">{s.title || 'Untitled'}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate">{s.title || 'Untitled'}</span>
+                      {s.updated_date && (
+                        <span className="block text-[9px] text-neon-muted">[{formatTimestamp(s.updated_date)}]</span>
+                      )}
+                    </span>
                   </button>
                   <button
                     onClick={() => startEdit(s)}

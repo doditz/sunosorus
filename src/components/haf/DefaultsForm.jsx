@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { MODELS } from '@/lib/haf-data';
 import TempSlider from './TempSlider';
 import PersonaSelector from './PersonaSelector';
+import { TIMEZONES } from '@/lib/time-format';
 
 const Toggle = ({ label, desc, value, onChange }) => (
   <button
@@ -33,6 +34,17 @@ export default function DefaultsForm({ settings, personas, onSave }) {
           className="w-full bg-neon-bg border border-neon-cyan/30 rounded-sm px-2 py-1.5 text-[11px] font-mono text-neon-text focus:outline-none focus:border-neon-green"
         >
           {MODELS.map(m => <option key={m.id} value={m.id} className="bg-neon-bg">{m.label}</option>)}
+        </select>
+      </div>
+
+      <div>
+        <div className="text-[10px] font-mono text-neon-muted uppercase tracking-wider mb-1">Timestamp timezone</div>
+        <select
+          value={s.timezone || 'America/Toronto'}
+          onChange={e => onSave({ timezone: e.target.value })}
+          className="w-full bg-neon-bg border border-neon-cyan/30 rounded-sm px-2 py-1.5 text-[11px] font-mono text-neon-text focus:outline-none focus:border-neon-green"
+        >
+          {TIMEZONES.map(t => <option key={t.id} value={t.id} className="bg-neon-bg">{t.label}</option>)}
         </select>
       </div>
 

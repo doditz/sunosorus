@@ -1,5 +1,6 @@
 import React from 'react';
 import CopyBox from './CopyBox';
+import { formatTimestamp } from '@/lib/time-format';
 
 /**
  * Parses an assistant message and renders:
@@ -50,11 +51,13 @@ function parseBlocks(text = '') {
 
 export default function ChatMessage({ message }) {
   const isUser = message.role === 'user';
+  const ts = formatTimestamp(message.timestamp);
 
   if (isUser) {
     return (
       <div className="flex justify-end">
         <div className="max-w-[75%] rounded-sm px-4 py-2.5 text-sm font-mono whitespace-pre-wrap border bg-neon-warm/10 border-neon-warm/60 text-neon-warm">
+          {ts && <div className="text-[9px] text-neon-warm/60 mb-1 tracking-widest">[{ts}]</div>}
           {message.content}
         </div>
       </div>
@@ -66,7 +69,7 @@ export default function ChatMessage({ message }) {
   return (
     <div className="flex justify-start">
       <div className="max-w-[85%] rounded-sm px-4 py-2.5 text-sm font-mono border bg-neon-surface/60 border-neon-cyan/40 text-neon-text">
-        <div className="text-[9px] text-neon-cyan mb-1 tracking-widest">▶ NEURONAS</div>
+        <div className="text-[9px] text-neon-cyan mb-1 tracking-widest">▶ NEURONAS{ts ? ` · [${ts}]` : ''}</div>
         {parts.map((p, i) => {
           if (p.type === 'text') {
             return <div key={i} className="whitespace-pre-wrap break-words">{p.content}</div>;

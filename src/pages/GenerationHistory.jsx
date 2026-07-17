@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { History, RefreshCw, Loader2, Trash2, ChevronDown, ChevronRight } from 'lucide-react';
 import CopyBox from '@/components/haf/CopyBox';
 import ConfirmDialog from '@/components/haf/ConfirmDialog';
+import { formatTimestamp } from '@/lib/time-format';
 
 export default function GenerationHistory() {
   const [logs, setLogs] = useState([]);
@@ -72,7 +73,7 @@ export default function GenerationHistory() {
                         {(log.genre || log.style_prompt || '').slice(0, 80)}
                       </span>
                       <span className="text-[10px] font-mono text-neon-muted shrink-0 ml-auto">
-                        {log.bpm ? `${log.bpm} BPM · ` : ''}{log.model || '—'} · {new Date(log.created_date).toLocaleString()}
+                        {log.bpm ? `${log.bpm} BPM · ` : ''}{log.model || '—'} · [{formatTimestamp(log.created_date)}]
                       </span>
                     </button>
                     <button

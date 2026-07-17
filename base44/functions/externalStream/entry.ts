@@ -6,6 +6,20 @@ function todayISO() {
   return new Date().toISOString().slice(0, 10);
 }
 
+// "17/07/26, 12:45" in the user's timezone (default Eastern — Montréal).
+function fmtTs(iso, tz) {
+  try {
+    if (!iso) return '';
+    return new Intl.DateTimeFormat('en-GB', {
+      timeZone: tz || 'America/Toronto',
+      day: '2-digit', month: '2-digit', year: '2-digit',
+      hour: '2-digit', minute: '2-digit', hour12: false
+    }).format(new Date(iso));
+  } catch (_e) {
+    return '';
+  }
+}
+
 function buildSystemPrompt(smasEnabled, memoryRules = [], modelId = 'unknown', knowledge = '', smasBlock = '') {
   const identity = `=== HARD IDENTITY FACTS — NON-NEGOTIABLE ===
 Today's date is ${todayISO()}. We are in 2026.
@@ -85,7 +99,7 @@ Deno.serve(async (req) => {
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const { messages, model, smas_enabled, memory_enabled = true, personas = [], stay_in_debate = false, temperature } = await req.json();
+    const { messages, model, smas_enabled, memory_enabled = true, personas = [], stay_in_debate = false, temperature, timezone = 'America/Toronto' } = await req.json();
     const temp = (typeof temperature === 'number' && temperature >= 0 && temperature <= 1.5) ? temperature : 0.62;
 
     let smasBlock = '';
@@ -111,7 +125,11 @@ Deno.serve(async (req) => {
       console.warn("Failed to load knowledge base:", e);
     }
 
-    const system = buildSystemPrompt(smas_enabled, rules || [], model, knowledgeBase, smasBlock);
+    const nowIso = new Date().toISOString();
+    const firstTs = (messages || []).find(m => m.timestamp)?.timestamp || nowIso;
+    const timeBlock = `\n\n=== SESSION TIME CONTEXT ===\nTimezone: ${timezone}\nSession started: [${fmtTs(firstTs, timezone)}]\nCurrent time: [${fmtTs(nowIso, timezone)}]\nEvery message in the transcript is preceded by its [DD/MM/YY, HH:mm] timestamp. Use this chronology (order, gaps, elapsed time) when reasoning about the session.\n=== END SESSION TIME CONTEXT ===`;
+
+    const system = buildSystemPrompt(smas_enabled, rules || [], model, knowledgeBase, smasBlock) + timeBlock;
 
     const apiKey = Deno.env.get('DEEEPSEEK_API_KEY');
     if (!apiKey) throw new Error('DEEEPSEEK_API_KEY secret is not set');
@@ -120,7 +138,7 @@ Deno.serve(async (req) => {
       { role: 'system', content: system },
       ...(messages || []).map(m => ({
         role: m.role === 'assistant' ? 'assistant' : 'user',
-        content: m.content
+        content: `${m.timestamp ? '[' + fmtTs(m.timestamp, timezone) + '] ' : ''}${m.content}`
       }))
     ];
 
