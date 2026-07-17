@@ -10,6 +10,7 @@ import SessionBasePanel from '@/components/haf/SessionBasePanel';
 import PersonaSelector from '@/components/haf/PersonaSelector';
 import TempSlider from '@/components/haf/TempSlider';
 import { fetchFunctionStream } from '@/lib/functions-fetch';
+import { recordPersonaActivations } from '@/lib/persona-activity';
 
 const GREETING = {
   role: 'assistant',
@@ -315,6 +316,7 @@ export default function ChatAssistant() {
             return '```' + (lang || '') + '\n' + cleaned + '\n```';
           });
           logIfPrompt(lastMsg.content);
+          if (smas) recordPersonaActivations({ content: lastMsg.content, personas: personaList, sessionId: activeId, roundTable: stayInDebate });
           scheduleSave(updated);
           return updated;
         });
@@ -329,6 +331,7 @@ export default function ChatAssistant() {
         if (controller.signal.aborted) return;
         const content = res.data?.content || '(no response)';
         logIfPrompt(content);
+        if (smas) recordPersonaActivations({ content, personas: personaList, sessionId: activeId, roundTable: stayInDebate });
         const updated = [...next, { role: 'assistant', content, timestamp: new Date().toISOString() }];
         setMessages(updated);
         scheduleSave(updated);

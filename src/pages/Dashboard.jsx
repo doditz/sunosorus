@@ -5,6 +5,7 @@ import { BarChart3, Sparkles, Loader2, RefreshCw } from 'lucide-react';
 import StatsGrid from '@/components/haf/StatsGrid';
 import PerformanceTable from '@/components/haf/PerformanceTable';
 import SuggestionCard from '@/components/haf/SuggestionCard';
+import PersonaActivityBoard from '@/components/haf/PersonaActivityBoard';
 
 export default function Dashboard() {
   const [stats, setStats] = useState(null);
@@ -63,6 +64,7 @@ export default function Dashboard() {
       </div>
 
       <div className="flex-1 overflow-y-auto p-6 space-y-6 scan-lines">
+        <PersonaActivityBoard />
         {loading ? (
           <div className="flex items-center justify-center py-20 text-neon-cyan font-mono text-xs">
             <Loader2 className="w-4 h-4 animate-spin mr-2" /> LOADING TELEMETRY…

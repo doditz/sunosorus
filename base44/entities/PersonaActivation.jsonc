@@ -1,0 +1,41 @@
+{
+  "name": "PersonaActivation",
+  "type": "object",
+  "properties": {
+    "persona_id": {
+      "type": "string",
+      "description": "Persona ID as spoken in the debate (e.g. THUNDERBEARD)."
+    },
+    "session_id": {
+      "type": "string",
+      "description": "ChatSession this debate turn happened in."
+    },
+    "round_table": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether Round Table continuous mode was active."
+    },
+    "turns": {
+      "type": "number",
+      "default": 1,
+      "description": "Number of debate turns this persona took in the message."
+    }
+  },
+  "required": [
+    "persona_id"
+  ],
+  "rls": {
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "read": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "created_by_id": "{{user.id}}"
+    },
+    "delete": {
+      "created_by_id": "{{user.id}}"
+    }
+  }
+}
