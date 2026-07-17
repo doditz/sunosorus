@@ -10,7 +10,7 @@ const NAV = [
   { id: 'dashboard', label: 'DASHBOARD', icon: BarChart3, sym: '◎' },
   { id: 'memory', label: 'MEMORY BANK', icon: Brain, sym: '⬢' },
   { id: 'saved', label: 'SAVED PROMPTS', icon: Bookmark, sym: '◉' },
-  { id: 'history', label: 'GENERATION HISTORY', icon: History, sym: '◎' },
+  { id: 'history', label: 'HISTORY', icon: History, sym: '◎' },
   { id: 'guide', label: 'REFERENCE GUIDE', icon: BookOpen, sym: '⬡' },
   { id: 'diag', label: 'SYSTEM DIAG', icon: Activity, sym: '⬢' },
   { id: 'settings', label: 'SETTINGS & CONFIG', icon: Settings, sym: '◈' },
