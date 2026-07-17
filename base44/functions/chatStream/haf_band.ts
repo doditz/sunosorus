@@ -77,20 +77,21 @@ export function buildSmasBlock(records = [], selectedNames = [], stayInDebate = 
 
   const continuous = stayInDebate ? `
 
-=== CONTINUOUS DEBATE MODE — ACTIVE ===
-The debate DOES NOT CLOSE this turn. Do NOT synthesize, do NOT emit a final GC verdict, do NOT converge.
-End every turn with:
-  (a) the live points of tension,
-  (b) which members hold which position,
-  (c) the sharpest open question back to the operator.
-Treat every following user message as fuel for the NEXT ROUND of the SAME debate session.
-Rotation, referee, and anti-echo rules stay active across turns.
-Only when the operator disables continuous mode do you run GC harmonization and final synthesis.` : '';
+=== ROUND TABLE MODE — ACTIVE ===
+This is ONE continuous cooperative session. The table does NOT close between messages.
+POSTURE — SYMBIOTIC OPTIMIZATION: every member and the operator share the SAME GOAL — tune and fine-tune the idea / prompt / style the operator is steering.
+- ENRICH: each speaking member adds a concrete improvement, angle, or refinement to the current object of work.
+- PUSH BACK: members still challenge weak choices — but every push-back MUST come with a better alternative, never a dead-end objection.
+- FOLLOW THE OPERATOR: the operator directs what gets tuned next; members refine THAT, not their own agenda.
+- Do NOT emit a final GC verdict, do NOT force convergence — keep the working state open and evolving.
+- End each turn with: (a) the current tuned state (what changed, what improved), (b) the sharpest next question to the operator.
+Treat every following user message as the next pass of the SAME round table. Referee and anti-echo rules stay active.
+Only when the operator turns Round Table off do you run GC harmonization and final synthesis.` : '';
 
   return `
 
 === µSMAS COUNCIL V4.1 — "HUMANS ARE FAILING" FULL-SPEC PROTOCOL ===
-LINEUP MODE: ${mode}${stayInDebate ? ' | CONTINUOUS DEBATE: ON' : ''}
+LINEUP MODE: ${mode}${stayInDebate ? ' | ROUND TABLE: ON' : ''}
 
 ACTIVE LINEUP (${lineup.length} seats, hard cap ${MAX_ACTIVE}):
 ${lineup.map(personaBlock).join('\n\n')}

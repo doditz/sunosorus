@@ -86,12 +86,22 @@ Deno.serve(async (req) => {
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const { messages, model, smas_enabled, memory_enabled = true, personas = [], stay_in_debate = false } = await req.json();
+    const { messages, model, smas_enabled, memory_enabled = true, personas = [], stay_in_debate = false, debug_smas = false } = await req.json();
 
     let smasBlock = '';
     if (smas_enabled) {
       const personaRecords = await base44.entities.Persona.filter({ active: true }, '-created_date', 50).catch(() => []);
       smasBlock = buildSmasBlock(personaRecords || [], personas, stay_in_debate);
+    }
+
+    if (debug_smas) {
+      return Response.json({
+        stay_in_debate_flag: stay_in_debate,
+        continuous_block_present: smasBlock.includes('CONTINUOUS DEBATE MODE — ACTIVE'),
+        header_continuous_on: smasBlock.includes('CONTINUOUS DEBATE: ON'),
+        lineup_mode: smasBlock.includes('LINEUP MODE: LOCKED') ? 'LOCKED' : (smasBlock.includes('LINEUP MODE: AUTO') ? 'AUTO' : 'NONE'),
+        smas_block_chars: smasBlock.length
+      });
     }
 
     let rules = [];

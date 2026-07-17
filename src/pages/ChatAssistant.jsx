@@ -433,9 +433,9 @@ export default function ChatAssistant() {
                   ? 'bg-neon-burn/10 border-neon-burn text-neon-burn neon-glow-orange'
                   : 'bg-neon-bg border-neon-muted text-neon-muted'
               }`}
-              title="Continuous debate: rounds keep going across messages until turned off"
+              title="Round Table: continuous cooperative session — enrich, push back, and fine-tune with the operator until turned off"
             >
-              <Repeat className="w-3 h-3" /> STAY IN DEBATE
+              <Repeat className="w-3 h-3" /> ROUND TABLE
             </button>
           )}
           <button

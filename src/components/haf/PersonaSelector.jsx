@@ -43,9 +43,12 @@ export default function PersonaSelector({ personas, selected, onChange }) {
             className={`w-full text-left px-2 py-1.5 text-[11px] font-mono rounded-sm flex items-center justify-between gap-2 ${
               selected.includes(p.name) ? 'text-neon-warm bg-neon-warm/10' : 'text-neon-text hover:bg-neon-bg'
             }`}
-            title={p.expertise || ''}
+            title={p.prompt_voice || p.expertise || ''}
           >
-            <span className="truncate">{p.name}</span>
+            <span className="truncate">
+              {p.name}
+              {p.team && <span className="text-neon-muted ml-1.5 text-[9px]">[{p.type || ''}|{p.team}]</span>}
+            </span>
             {selected.includes(p.name) && <Check className="w-3 h-3 shrink-0" />}
           </button>
         ))}
