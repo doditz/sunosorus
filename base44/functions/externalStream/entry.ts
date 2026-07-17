@@ -85,12 +85,12 @@ Deno.serve(async (req) => {
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const { messages, model, smas_enabled, memory_enabled = true, personas = [] } = await req.json();
+    const { messages, model, smas_enabled, memory_enabled = true, personas = [], stay_in_debate = false } = await req.json();
 
     let smasBlock = '';
     if (smas_enabled) {
       const personaRecords = await base44.entities.Persona.filter({ active: true }, '-created_date', 50).catch(() => []);
-      smasBlock = buildSmasBlock(personaRecords || [], personas);
+      smasBlock = buildSmasBlock(personaRecords || [], personas, stay_in_debate);
     }
 
     let rules = [];

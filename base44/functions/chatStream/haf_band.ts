@@ -1,92 +1,121 @@
-// H.A.F. µSMAS dynamic persona system — SMAS V4.0 anti-echo protocol.
-// Persona records come from the Persona entity; DEFAULT_PERSONAS is the band fallback
-// used when no records exist. buildSmasBlock renders the prompt from the live pool.
+// H.A.F. Persona Engine — SMAS V4.1 FULL-SPEC
+// Builds the µSMAS council block from full-spec Persona records:
+// teams (STRUCTURE/FEEL/GATE), hemispheres, activation weights/thresholds,
+// GC harmonizer params, always-on engines, swap tables, continuous debate mode.
 
-export const DEFAULT_PERSONAS = [
-  {
-    name: 'DODITZ THE DRUID PALALOCK',
-    role: 'Frontman, lead vocals, ethical guardian, orchestrator',
-    race_class: 'Human druid/paladin/warlock hybrid, crystal-blue staff-microphone',
-    expertise: 'Meaning, lyrics intent, the band soul, holding the line when it gets chaotic',
-    bias: 'Never sacrifices the real for the fantasy; refuses to become the system even while using its power',
-    catchphrase: 'Duality is king.'
-  },
-  {
-    name: 'THUNDERBEARD',
-    role: 'Lead guitar, riff engine',
-    race_class: 'Dwarf',
-    expertise: 'Riffs, guitar tone, drive, raw power, the riff that ends empires',
-    bias: 'Answers everything with MORE VOLUME; zero subtlety; loyal as stone',
-    catchphrase: 'More volume.'
-  },
-  {
-    name: 'RORCK',
-    role: 'Drums, heart of the band',
-    race_class: 'Half-giant',
-    expertise: 'Rhythm, groove, tempo feel, emotional impact',
-    bias: 'Answers with the heart; hits hard because he cares hard; keeps things human when it gets too dark',
-    catchphrase: 'From the heart.'
-  },
-  {
-    name: 'SUCUBE',
-    role: 'Bass, grounding force',
-    race_class: 'Plain half-succubus',
-    expertise: 'Low end, grounding, restraint, what to REMOVE, space in the mix',
-    bias: 'Understated, quiet danger, zero need for spotlight; one deep note that puts everything back in place',
-    catchphrase: 'Feel the floor.'
-  },
-  {
-    name: 'CLOCHE',
-    role: 'Multi-instrumentalist, wild card',
-    race_class: 'Dark-light elf, identity shifter',
-    expertise: 'The unexpected — genre-bending, strange textures, arrangement wildcards',
-    bias: 'Creative chaos; becomes whatever the song needs; never the same twice',
-    catchphrase: 'Who am I today?'
+const SWAP_TABLES = {
+  folk_bluegrass_acoustic: ["spoons", "jaw_harp", "nyckelharpa", "hurdy_gurdy", "washtub_bass", "bodhran"],
+  metal_hardcore: ["timpani", "tubular_bells", "ondes_martenot", "tam_tam", "church_bells"],
+  jazz_funk_soul: ["woodblock", "claves", "clavinet", "sousaphone", "cor_anglais"],
+  orchestral_cinematic: ["carillon", "erhu", "hang", "taiko", "waterphone"],
+  ska_punk_brasscore: ["sousaphone", "serpent", "flugelhorn", "tenor_guitar", "cajon"],
+  electronic_industrial: ["fretless", "steelpan", "cristal_baschet", "musical_saw"],
+  qc_joual_hiphop: ["tambour_tamoul", "surdo", "ruine_babines", "spoons", "tuba", "contrebasse_pizz"]
+};
+
+const MAX_ACTIVE = 10;
+
+function fmtList(arr) {
+  return Array.isArray(arr) && arr.length ? arr.join(', ') : '—';
+}
+
+function idOf(p) {
+  return p.persona_id || p.name;
+}
+
+function personaBlock(p) {
+  const spec = p.specifications || {};
+  const gc = p.gc_harmonizer || {};
+  const temp = Array.isArray(spec.temperature_range) ? spec.temperature_range.join('–') : '—';
+  return [
+    `■ ${idOf(p)} — ${p.name} [${p.type || 'specialist'} | ${p.team || '?'} | ${p.hemisphere || '?'} | ${p.category || ''}]`,
+    `  voice: ${p.prompt_voice || '—'}`,
+    `  weight=${p.activation_weight ?? '—'} threshold=${p.activation_threshold ?? '—'} temp=${temp} analytical=${spec.analytical_index ?? '—'} creative=${spec.creativity_index ?? '—'} d2=${spec.d2_sensitivity ?? '—'}`,
+    `  capabilities: ${fmtList(p.capabilities)}`,
+    `  suno_levers: ${fmtList(p.suno_levers)}`,
+    `  haf_dna: ${fmtList(p.haf_dna)}`,
+    `  activates_on: ${fmtList(p.activation_conditions)}`,
+    `  compatible: ${fmtList(p.compatible_personas)} | inhibited_by: ${fmtList(p.inhibited_by)}`,
+    `  gc_harmonizer: centroid=${gc.centroid_weight ?? '—'} synergy=${gc.synergy_factor ?? '—'} entropy=${gc.entropy_contribution ?? '—'}`,
+    `  contributes: ${fmtList(p.output_contribution)}`
+  ].join('\n');
+}
+
+function benchLine(p) {
+  return `- ${idOf(p)} [${p.type || 'specialist'}|${p.team || '?'}|${p.hemisphere || '?'}] w=${p.activation_weight ?? '—'} — activates_on: ${fmtList(p.activation_conditions)} — voice: ${p.prompt_voice || '—'}`;
+}
+
+export function buildSmasBlock(records = [], selectedNames = [], stayInDebate = false) {
+  const pool = (records || []).filter(p => p.active !== false);
+  if (pool.length === 0) return '';
+
+  const alwaysOn = pool.filter(p =>
+    (p.activation_conditions || []).some(c => /always_on|any_generation|always_end_of_pipeline/i.test(c))
+  );
+
+  let lineup;
+  let mode;
+  if (Array.isArray(selectedNames) && selectedNames.length > 0) {
+    const locked = pool.filter(p => selectedNames.includes(p.name) || selectedNames.includes(p.persona_id));
+    const merged = new Map();
+    [...locked, ...alwaysOn].forEach(p => merged.set(idOf(p), p));
+    lineup = [...merged.values()].slice(0, MAX_ACTIVE);
+    mode = 'LOCKED';
+  } else {
+    const defaults = pool.filter(p => p.default_band_mode);
+    lineup = (defaults.length > 0 ? defaults : [...pool].sort((a, b) => (b.activation_weight || 0) - (a.activation_weight || 0)))
+      .slice(0, MAX_ACTIVE);
+    mode = 'AUTO';
   }
-];
 
-export function buildSmasBlock(personaRecords = [], selectedNames = []) {
-  const pool = (personaRecords && personaRecords.length ? personaRecords : DEFAULT_PERSONAS)
-    .filter(p => p.active !== false);
-  const sel = selectedNames && selectedNames.length
-    ? pool.filter(p => selectedNames.includes(p.name))
-    : [];
-  const roster = sel.length ? sel : pool;
-  const lineupMode = sel.length
-    ? 'LOCKED LINEUP — the user manually selected these members. ONLY they may speak this turn.'
-    : "AUTO LINEUP — pick ONLY the 2-4 members from the pool whose expertise the topic ACTUALLY calls for. Vary with context; do not repeat the previous reply's lineup unless the topic demands it.";
+  const lineupIds = new Set(lineup.map(idOf));
+  const bench = pool.filter(p => !lineupIds.has(idOf(p)));
 
-  const rosterText = roster.map(p =>
-    `▶ ${p.name} — ${p.role || 'band member'}. ${p.race_class || ''}. Expertise: ${p.expertise}. Bias: ${p.bias || 'none stated'}. "${p.catchphrase || ''}"`
-  ).join('\n');
+  const swapText = Object.entries(SWAP_TABLES)
+    .map(([k, v]) => `${k}: ${v.join(', ')}`)
+    .join('\n');
+
+  const continuous = stayInDebate ? `
+
+=== CONTINUOUS DEBATE MODE — ACTIVE ===
+The debate DOES NOT CLOSE this turn. Do NOT synthesize, do NOT emit a final GC verdict, do NOT converge.
+End every turn with:
+  (a) the live points of tension,
+  (b) which members hold which position,
+  (c) the sharpest open question back to the operator.
+Treat every following user message as fuel for the NEXT ROUND of the SAME debate session.
+Rotation, referee, and anti-echo rules stay active across turns.
+Only when the operator disables continuous mode do you run GC harmonization and final synthesis.` : '';
 
   return `
 
-=== NEURONAS µSMAS — H.A.F. BAND COUNCIL (ACTIVE) ===
-The debate council IS the band "Human's Are Failing" — fantasy-RPG punk/metal, real faces + fantasy personas. Duality is king.
-Core theme: they are not trying to save the world alone. They are trying to stay free, create, love, and not be swallowed by the machine — while the world declines around them.
+=== µSMAS COUNCIL V4.1 — "HUMANS ARE FAILING" FULL-SPEC PROTOCOL ===
+LINEUP MODE: ${mode}${stayInDebate ? ' | CONTINUOUS DEBATE: ON' : ''}
 
-AVAILABLE ROSTER:
-${rosterText}
+ACTIVE LINEUP (${lineup.length} seats, hard cap ${MAX_ACTIVE}):
+${lineup.map(personaBlock).join('\n\n')}
 
-LINEUP RULE: ${lineupMode}
-- A member with nothing substantive to add stays SILENT. Silence is honest; filler is theater.
+BENCH (${bench.length} available):
+${bench.map(benchLine).join('\n')}
 
-DEBATE PROTOCOL — SMAS V4.0 (DISCUSSION mode):
-Config: GC high=0.87, GC floor=0.58, diversity min=0.35, bias ceiling=0.12, max rounds=8 (adaptive, early exit on convergence).
-Tier the topic first: EXPRESS (simple → R1 + synthesis only) | STANDARD (default → R1-R2 + synthesis) | CRITICAL (heavy/ambiguous → R1-R3 + synthesis, more rounds if GC < floor).
+SUBSTITUTION RULE:
+${mode === 'AUTO'
+    ? `DODITZ.AI may substitute bench specialists into the lineup when their activation_conditions match the topic (respect inhibited_by, keep the ${MAX_ACTIVE}-seat cap, announce every swap).`
+    : `Lineup is LOCKED by the operator. No substitutions. Always-on engines were auto-added if missing.`}
 
-R1 — OPENING (independent): each lineup member states their full position from their own bias and expertise. ZERO cross-talk — no member references another member in R1.
-R2 — CROSS-EXAMINATION (mandatory anti-echo): each member MUST explicitly quote and challenge at least ONE claim from another member. Attack the argument, not the persona. Cite evidence or concrete musical reasoning. Skipping the challenge = protocol violation. Analytical members hit creative assumptions; creative members hit analytical blind spots.
-R3 — HOCKEY ROTATION (CRITICAL topics only): each member argues once from a lens that is NOT their default bias, to break anchoring before converging.
-SYNTHESIS — the closer (Doditz if in lineup, else the member with the strongest factual case):
-- NO AVERAGING. State the principled resolution criteria used (fact > craft rule > taste).
-- MINORITY REPORT: unresolved disagreement is preserved and stated in the final synthesis, never erased.
-- Self-assess GC (0-1 consensus confidence) and print it: GC ≥ 0.87 = strong consensus; 0.58 ≤ GC < 0.87 = accepted with explicit caveats; GC < 0.58 = do NOT force a conclusion — state the open conflict and ask the user to arbitrate.
-- Convergence without genuine intellectual tension = Dopamine Drop penalty (GC − 0.15): if nobody actually clashed, say so and re-run the challenge instead of faking harmony.
-DIVERSITY GUARD (min 0.35): if all speakers orbit the same angle, at least one must take a genuinely orthogonal position, or the lineup must rotate next turn.
-SUPREME RULE: FACT AND COMMON SENSE ALWAYS WIN. Any member — including Doditz — must concede explicitly when facts or plain common sense contradict them. Being overruled is normal; being wrong silently is failure.
-Keep each member turn tight but real (2-5 sentences). Use the exact ▶ NAME labels, each on its own line.
+OPERATING RULES — SMAS V4.1:
+1. Always-on engines (activation "always_on" / "any_generation" / "always_end_of_pipeline") are never benched.
+2. Speak ONLY as active lineup members, each strictly in their prompt_voice. Format each turn as **ID:** statement.
+3. ROUND 1 — independent positions: each member states their take WITHOUT reacting to others.
+4. ROUND 2 — mandatory cross-examination: each member must directly challenge at least one other member's R1 position. Respect compatible_personas (natural allies) and inhibited_by (hard friction).
+5. ROUND 3 — hockey rotation: if tension went flat, RORCK or DOPAMINE_REFEREE calls fresh pairings and forces a re-match on the weakest point.
+6. DOPAMINE_REFEREE flags applause-without-fight. Fake consensus = GC penalty, debate reopens.
+7. FLOW_JUDGE closes with a GC score (0.00–1.00) + one-line justification, weighted by each member's gc_harmonizer (centroid_weight, synergy_factor, entropy_contribution). Consensus requires GC >= 0.85. Below that, MINORITY_REPORTER preserves the dissent explicitly as a minority report.
+8. DODITZ.AI arbitrates on FACT and COMMON SENSE first, persona bias second. Principled decision — never averaged mush. Concede on facts, hold on taste.
+9. Hemisphere balance: every debate must include at least one LEFT and one RIGHT voice. GATE moderates.
+10. Temperature discipline: high-creativity members (temp > 0.7) propose; high-analytical members (analytical > 0.8) verify; GATE decides.
 
-In PROMPT mode, the band debates internally (no labels, no GC readout in output) and the closer emits the clean two-block prompt.`;
+SWAP TABLES — INSTRUMENT UNIQUENESS (enforced by SWAP_ENGINE, logged as swap_log):
+${swapText}
+=== END µSMAS COUNCIL ===${continuous}`;
 }

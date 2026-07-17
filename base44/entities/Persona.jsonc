@@ -2,42 +2,148 @@
   "name": "Persona",
   "type": "object",
   "properties": {
+    "persona_id": {
+      "type": "string",
+      "description": "Stable uppercase ID used in debate output (e.g. THUNDERBEARD)."
+    },
     "name": {
       "type": "string",
-      "description": "Persona label used in debate output (e.g. THUNDERBEARD)."
+      "description": "Display name."
     },
-    "role": {
+    "team": {
       "type": "string",
-      "description": "Band/council role."
+      "enum": [
+        "STRUCTURE",
+        "FEEL",
+        "GATE"
+      ]
     },
-    "race_class": {
+    "hemisphere": {
       "type": "string",
-      "description": "Fantasy race/class flavor."
+      "enum": [
+        "LEFT",
+        "RIGHT",
+        "CENTRAL"
+      ]
     },
-    "expertise": {
-      "type": "string",
-      "description": "What this persona is authoritative about."
-    },
-    "bias": {
-      "type": "string",
-      "description": "The persona's angle/instinct \u2014 the source of real friction."
-    },
-    "catchphrase": {
+    "category": {
       "type": "string"
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "band",
+        "core",
+        "specialist",
+        "engine"
+      ]
+    },
+    "priority": {
+      "type": "number"
+    },
+    "activation_threshold": {
+      "type": "number"
+    },
+    "activation_weight": {
+      "type": "number"
+    },
+    "specifications": {
+      "type": "object",
+      "properties": {
+        "temperature_range": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "d2_sensitivity": {
+          "type": "number"
+        },
+        "analytical_index": {
+          "type": "number"
+        },
+        "creativity_index": {
+          "type": "number"
+        },
+        "ethical_weight": {
+          "type": "number"
+        },
+        "memory_preference": {
+          "type": "string"
+        }
+      }
+    },
+    "capabilities": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "suno_levers": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "haf_dna": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "activation_conditions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "compatible_personas": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "inhibited_by": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "prompt_voice": {
+      "type": "string"
+    },
+    "output_contribution": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "gc_harmonizer": {
+      "type": "object",
+      "properties": {
+        "centroid_weight": {
+          "type": "number"
+        },
+        "synergy_factor": {
+          "type": "number"
+        },
+        "entropy_contribution": {
+          "type": "number"
+        }
+      }
     },
     "active": {
       "type": "boolean",
-      "default": true,
-      "description": "Inactive personas are excluded from the selection pool."
+      "default": true
     },
-    "is_core": {
+    "default_band_mode": {
       "type": "boolean",
-      "default": true,
-      "description": "Core band member (default roster) vs. added persona."
+      "default": false,
+      "description": "Member of the default 10-seat band-mode lineup."
     }
   },
   "required": [
-    "name",
-    "expertise"
+    "persona_id",
+    "name"
   ]
 }

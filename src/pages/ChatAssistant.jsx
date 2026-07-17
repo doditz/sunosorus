@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
-import { Send, Loader2, Users, Brain, Save, Download, Check, Square } from 'lucide-react';
+import { Send, Loader2, Users, Brain, Save, Download, Check, Square, Repeat } from 'lucide-react';
 import { MODELS } from '@/lib/haf-data';
 import SessionHistory from '@/components/haf/SessionHistory';
 import ContextMeter from '@/components/haf/ContextMeter';
@@ -24,6 +24,7 @@ export default function ChatAssistant() {
   const [loading, setLoading] = useState(false);
   const [model, setModel] = useState('gemini_3_1_pro');
   const [smas, setSmas] = useState(true);
+  const [stayInDebate, setStayInDebate] = useState(false);
   const [memoryEnabled, setMemoryEnabled] = useState(true);
   const [personaList, setPersonaList] = useState([]);
   const [selectedPersonas, setSelectedPersonas] = useState([]);
@@ -67,6 +68,7 @@ export default function ChatAssistant() {
     setMessages(Array.isArray(s.messages) && s.messages.length > 0 ? s.messages : [GREETING]);
     if (s.model) setModel(s.model);
     if (typeof s.smas_enabled === 'boolean') setSmas(s.smas_enabled);
+    if (typeof s.stay_in_debate === 'boolean') setStayInDebate(s.stay_in_debate);
     if (typeof s.memory_enabled === 'boolean') setMemoryEnabled(s.memory_enabled);
     const b = { style: s.base_style_prompt || '', lyrics: s.base_lyrics || '' };
     baseRef.current = b;
@@ -102,14 +104,14 @@ export default function ChatAssistant() {
 
       if (activeId) {
         await base44.entities.ChatSession.update(activeId, {
-          messages: msgs, model, smas_enabled: smas, memory_enabled: memoryEnabled,
+          messages: msgs, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled,
           base_style_prompt: baseRef.current.style, base_lyrics: baseRef.current.lyrics
         });
       } else {
         const firstUser = msgs.find(m => m.role === 'user');
         const title = (firstUser?.content || 'New Session').slice(0, 60);
         const created = await base44.entities.ChatSession.create({
-          title, model, smas_enabled: smas, memory_enabled: memoryEnabled, messages: msgs,
+          title, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, messages: msgs,
           base_style_prompt: baseRef.current.style, base_lyrics: baseRef.current.lyrics
         });
         setActiveId(created.id);
@@ -118,7 +120,7 @@ export default function ChatAssistant() {
       setSavedFlash(true);
       setTimeout(() => setSavedFlash(false), 1200);
     }, 800);
-  }, [activeId, model, smas, loadSessions]);
+  }, [activeId, model, smas, stayInDebate, memoryEnabled, loadSessions]);
 
   const saveNow = async () => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
@@ -126,14 +128,14 @@ export default function ChatAssistant() {
     if (!hasUserMsg) return;
     if (activeId) {
       await base44.entities.ChatSession.update(activeId, {
-        messages, model, smas_enabled: smas, memory_enabled: memoryEnabled,
+        messages, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled,
         base_style_prompt: baseRef.current.style, base_lyrics: baseRef.current.lyrics
       });
     } else {
       const firstUser = messages.find(m => m.role === 'user');
       const title = (firstUser?.content || 'New Session').slice(0, 60);
       const created = await base44.entities.ChatSession.create({
-        title, model, smas_enabled: smas, memory_enabled: memoryEnabled, messages,
+        title, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, messages,
         base_style_prompt: baseRef.current.style, base_lyrics: baseRef.current.lyrics
       });
       setActiveId(created.id);
@@ -147,7 +149,7 @@ export default function ChatAssistant() {
     const active = sessions.find(s => s.id === activeId);
     const payload = {
       title: active?.title || 'Untitled',
-      model, smas_enabled: smas, memory_enabled: memoryEnabled,
+      model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled,
       exported_at: new Date().toISOString(),
       messages
     };
@@ -236,7 +238,7 @@ export default function ChatAssistant() {
         // True live streaming for DeepSeek via raw fetch on the gateway's full API route
         const res = await fetchFunctionStream(
           functionName,
-          { messages: next, model, smas_enabled: smas, memory_enabled: memoryEnabled, personas: selectedPersonas },
+          { messages: next, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, personas: selectedPersonas },
           controller.signal
         );
 
@@ -318,7 +320,7 @@ export default function ChatAssistant() {
         // Standard non-streaming response for Gemini
         const res = await base44.functions.invoke(
           functionName,
-          { messages: next, model, smas_enabled: smas, memory_enabled: memoryEnabled, personas: selectedPersonas },
+          { messages: next, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, personas: selectedPersonas },
           { signal: controller.signal }
         );
         if (controller.signal.aborted) return;
@@ -415,6 +417,26 @@ export default function ChatAssistant() {
               selected={selectedPersonas}
               onChange={setSelectedPersonas}
             />
+          )}
+          {smas && (
+            <button
+              onClick={() => {
+                userTouchedRef.current = true;
+                const v = !stayInDebate;
+                setStayInDebate(v);
+                if (activeId) {
+                  base44.entities.ChatSession.update(activeId, { stay_in_debate: v }).catch(() => {});
+                }
+              }}
+              className={`flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-1 rounded-sm border transition-colors ${
+                stayInDebate
+                  ? 'bg-neon-burn/10 border-neon-burn text-neon-burn neon-glow-orange'
+                  : 'bg-neon-bg border-neon-muted text-neon-muted'
+              }`}
+              title="Continuous debate: rounds keep going across messages until turned off"
+            >
+              <Repeat className="w-3 h-3" /> STAY IN DEBATE
+            </button>
           )}
           <button
             onClick={() => {
