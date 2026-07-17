@@ -147,6 +147,14 @@ Deno.serve(async (req) => {
       }))
     ];
 
+    // Fresh-lineup reminder AFTER the transcript so history patterns can't override the current council.
+    if (smas_enabled && smasBlock) {
+      payload.push({
+        role: 'system',
+        content: 'REMINDER — CURRENT COUNCIL ONLY: ignore any persona lineup visible in the transcript above (the legacy 3-voice LE BÂTISSEUR / LA LANGUE / LA FRÉQUENCE pattern is deprecated). Answer using the ACTIVE LINEUP from the main system prompt: at least 4 distinct members by uppercase ID, including the seated atypical_critical member.'
+      });
+    }
+
     // Map internal UI model ID to DeepSeek actual model endpoint
     const upstreamModel = (model === 'deepseek-v4-pro') ? 'deepseek-reasoner' : (model || 'deepseek-reasoner');
 

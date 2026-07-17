@@ -147,8 +147,12 @@ Deno.serve(async (req) => {
       .map(m => `${m.timestamp ? '[' + fmtTs(m.timestamp, timezone) + '] ' : ''}${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content}`)
       .join('\n\n');
     
+    const lineupReminder = (smas_enabled && smasBlock)
+      ? `\n\n[SYSTEM REMINDER — CURRENT COUNCIL ONLY: ignore any persona lineup visible in the transcript above (the legacy 3-voice LE BÂTISSEUR / LA LANGUE / LA FRÉQUENCE pattern is deprecated). Answer using the ACTIVE LINEUP from the system prompt: at least 4 distinct members by uppercase ID, including the seated atypical_critical member.]`
+      : '';
+
     const content = await base44.integrations.Core.InvokeLLM({
-      prompt: `${system}\n\n---\n\n${history}\n\nAssistant:`,
+      prompt: `${system}\n\n---\n\n${history}${lineupReminder}\n\nAssistant:`,
       model: model || 'gemini_3_1_pro',
       add_context_from_internet: true
     });
