@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 import { SUNO_KNOWLEDGE } from '../suno_knowledge.ts';
 import { buildSmasBlock } from './haf_band.ts';
+import { defaultState, scoreComplexity, selectLineup, shouldRotate, rotateCouncil, pickPass, buildStatusHeader, buildPassScript, TELEMETRY_CONTRACT } from './smas_engine.ts';
 
 function todayISO() {
   return new Date().toISOString().slice(0, 10);
@@ -104,13 +105,38 @@ Deno.serve(async (req) => {
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const { messages, model, smas_enabled, memory_enabled = true, personas = [], stay_in_debate = false, temperature, timezone = 'America/Toronto' } = await req.json();
+    const { messages, model, smas_enabled, memory_enabled = true, personas = [], stay_in_debate = false, temperature, timezone = 'America/Toronto', session_id = null } = await req.json();
     const temp = (typeof temperature === 'number' && temperature >= 0 && temperature <= 1.5) ? temperature : 0.62;
 
     let smasBlock = '';
+    let rtHeader = '';
+    let rtScript = '';
     if (smas_enabled) {
       const personaRecords = await base44.entities.Persona.filter({ active: true }, '-created_date', 100).catch(() => []);
-      smasBlock = buildSmasBlock(personaRecords || [], personas, stay_in_debate);
+      if (stay_in_debate) {
+        // ROUND TABLE — TS state machine is the authority (header truth, event-driven rotation)
+        let rtState = null;
+        if (session_id) {
+          const sess = await base44.entities.ChatSession.get(session_id).catch(() => null);
+          if (sess && sess.round_table_state && sess.round_table_state.mode === 'ROUND_TABLE') rtState = sess.round_table_state;
+        }
+        if (!rtState) rtState = defaultState();
+        const lastUserMsg = [...(messages || [])].reverse().find(m => m.role === 'user');
+        const lastUserText = lastUserMsg ? lastUserMsg.content : '';
+        scoreComplexity(rtState, lastUserText);
+        selectLineup(rtState, personaRecords || [], personas);
+        const rotateReason = shouldRotate(rtState);
+        if (rotateReason) rotateCouncil(rtState, personaRecords || [], rotateReason);
+        pickPass(rtState, lastUserText);
+        rtHeader = buildStatusHeader(rtState);
+        rtScript = buildPassScript(rtState.pass_type) + '\n\n' + TELEMETRY_CONTRACT;
+        smasBlock = buildSmasBlock(personaRecords || [], rtState.lineup, true);
+        if (session_id) {
+          await base44.entities.ChatSession.update(session_id, { round_table_state: rtState }).catch(() => {});
+        }
+      } else {
+        smasBlock = buildSmasBlock(personaRecords || [], personas, false);
+      }
     }
 
     let rules = [];
@@ -140,7 +166,7 @@ Deno.serve(async (req) => {
     if (!apiKey) throw new Error('DEEEPSEEK_API_KEY secret is not set');
 
     const payload = [
-      { role: 'system', content: system },
+      { role: 'system', content: system + (rtHeader ? '\n\n' + rtHeader : '') },
       ...(messages || []).map(m => ({
         role: m.role === 'assistant' ? 'assistant' : 'user',
         content: `${m.timestamp ? '[' + fmtTs(m.timestamp, timezone) + '] ' : ''}${m.content}`
@@ -153,6 +179,11 @@ Deno.serve(async (req) => {
         role: 'system',
         content: 'REMINDER — CURRENT COUNCIL ONLY: ignore any persona lineup visible in the transcript above (the legacy 3-voice LE BÂTISSEUR / LA LANGUE / LA FRÉQUENCE pattern is deprecated). Answer using the ACTIVE LINEUP from the main system prompt: at least 4 distinct members by uppercase ID, including the seated atypical_critical member.'
       });
+    }
+
+    // Round Table: pass script + telemetry contract AFTER the transcript (freshest instruction wins)
+    if (rtScript) {
+      payload.push({ role: 'system', content: rtScript });
     }
 
     // Map internal UI model ID to DeepSeek actual model endpoint

@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { buildSmasBlock } from './haf_band.ts';
+import { defaultState, scoreComplexity, selectLineup, shouldRotate, rotateCouncil, pickPass, buildStatusHeader, buildPassScript, TELEMETRY_CONTRACT } from './smas_engine.ts';
 
 // Today's date for grounding — prevents models from claiming pre-2025 training cutoffs as "current".
 function todayISO() {
@@ -100,17 +101,44 @@ Deno.serve(async (req) => {
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const { messages, model, smas_enabled, memory_enabled = true, personas = [], stay_in_debate = false, debug_smas = false, timezone = 'America/Toronto' } = await req.json();
+    const { messages, model, smas_enabled, memory_enabled = true, personas = [], stay_in_debate = false, debug_smas = false, timezone = 'America/Toronto', session_id = null } = await req.json();
 
     let smasBlock = '';
+    let rtHeader = '';
+    let rtScript = '';
+    let rtState = null;
+    let rtRotation = null;
     if (smas_enabled) {
       const personaRecords = await base44.entities.Persona.filter({ active: true }, '-created_date', 100).catch(() => []);
-      smasBlock = buildSmasBlock(personaRecords || [], personas, stay_in_debate);
+      if (stay_in_debate) {
+        // ROUND TABLE — TS state machine is the authority (header truth, event-driven rotation)
+        if (session_id) {
+          const sess = await base44.entities.ChatSession.get(session_id).catch(() => null);
+          if (sess && sess.round_table_state && sess.round_table_state.mode === 'ROUND_TABLE') rtState = sess.round_table_state;
+        }
+        if (!rtState) rtState = defaultState();
+        const lastUserMsg = [...(messages || [])].reverse().find(m => m.role === 'user');
+        const lastUserText = lastUserMsg ? lastUserMsg.content : '';
+        scoreComplexity(rtState, lastUserText);
+        selectLineup(rtState, personaRecords || [], personas);
+        const rotateReason = shouldRotate(rtState);
+        if (rotateReason) rtRotation = rotateCouncil(rtState, personaRecords || [], rotateReason);
+        pickPass(rtState, lastUserText);
+        rtHeader = buildStatusHeader(rtState);
+        rtScript = buildPassScript(rtState.pass_type) + '\n\n' + TELEMETRY_CONTRACT;
+        smasBlock = buildSmasBlock(personaRecords || [], rtState.lineup, true);
+        if (session_id) {
+          await base44.entities.ChatSession.update(session_id, { round_table_state: rtState }).catch(() => {});
+        }
+      } else {
+        smasBlock = buildSmasBlock(personaRecords || [], personas, false);
+      }
     }
 
     if (debug_smas) {
       return Response.json({
         stay_in_debate_flag: stay_in_debate,
+        round_table: rtState ? { tier: rtState.tier, T: rtState.T, pass: rtState.pass_type, lineup: rtState.lineup, bench_size: (rtState.bench || []).length, rotation: rtRotation, header: rtHeader } : null,
         continuous_block_present: smasBlock.includes('CONTINUOUS DEBATE MODE — ACTIVE'),
         header_continuous_on: smasBlock.includes('CONTINUOUS DEBATE: ON'),
         lineup_mode: smasBlock.includes('LINEUP MODE: LOCKED') ? 'LOCKED' : (smasBlock.includes('LINEUP MODE: AUTO') ? 'AUTO' : 'NONE'),
@@ -152,7 +180,7 @@ Deno.serve(async (req) => {
       : '';
 
     const content = await base44.integrations.Core.InvokeLLM({
-      prompt: `${system}\n\n---\n\n${history}${lineupReminder}\n\nAssistant:`,
+      prompt: `${system}${rtHeader ? '\n\n' + rtHeader : ''}\n\n---\n\n${history}${lineupReminder}${rtScript ? '\n\n' + rtScript : ''}\n\nAssistant:`,
       model: model || 'gemini_3_1_pro',
       add_context_from_internet: true
     });

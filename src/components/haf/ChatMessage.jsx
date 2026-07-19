@@ -1,6 +1,9 @@
 import React from 'react';
 import CopyBox from './CopyBox';
+import TelemetryCard from './TelemetryCard';
 import { formatTimestamp } from '@/lib/time-format';
+
+const TEL_RE = /\[\[HAF_TELEMETRY\]\][\s\S]*?\[\[\/HAF_TELEMETRY\]\]/;
 
 /**
  * Parses an assistant message and renders:
@@ -64,7 +67,9 @@ export default function ChatMessage({ message }) {
     );
   }
 
-  const parts = parseBlocks(message.content || '');
+  const raw = message.content || '';
+  const telMatch = raw.match(TEL_RE);
+  const parts = parseBlocks(telMatch ? raw.replace(TEL_RE, '').trim() : raw);
 
   return (
     <div className="flex justify-start">
@@ -84,6 +89,7 @@ export default function ChatMessage({ message }) {
           }
           return <CopyBox key={i} label={p.label} tone={p.tone} content={p.content} />;
         })}
+        {telMatch && <TelemetryCard raw={telMatch[0]} />}
       </div>
     </div>
   );

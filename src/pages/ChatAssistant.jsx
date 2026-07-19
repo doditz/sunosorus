@@ -9,6 +9,7 @@ import ChatMessage from '@/components/haf/ChatMessage';
 import SessionBasePanel from '@/components/haf/SessionBasePanel';
 import PersonaSelector from '@/components/haf/PersonaSelector';
 import TempSlider from '@/components/haf/TempSlider';
+import ConvergenceBar from '@/components/haf/ConvergenceBar';
 import { fetchFunctionStream } from '@/lib/functions-fetch';
 import { recordPersonaActivations } from '@/lib/persona-activity';
 import { loadSettings, saveSettingsPatch, getSettingsCache } from '@/lib/user-settings';
@@ -34,6 +35,7 @@ export default function ChatAssistant() {
   const [personaList, setPersonaList] = useState([]);
   const [selectedPersonas, setSelectedPersonas] = useState([]);
   const [savedFlash, setSavedFlash] = useState(false);
+  const [rtTel, setRtTel] = useState(null);
   const scrollRef = useRef(null);
   const saveTimer = useRef(null);
   const abortRef = useRef(null);
@@ -93,6 +95,7 @@ export default function ChatAssistant() {
     const b = { style: s.base_style_prompt || '', lyrics: s.base_lyrics || '' };
     baseRef.current = b;
     setBase(b);
+    setRtTel(s.round_table_state?.last_telemetry || null);
   };
 
   const newSession = () => {
@@ -102,6 +105,7 @@ export default function ChatAssistant() {
     applyDefaults(getSettingsCache());
     baseRef.current = { style: '', lyrics: '' };
     setBase({ style: '', lyrics: '' });
+    setRtTel(null);
   };
 
   const renameSession = async (id, title) => {
@@ -228,6 +232,14 @@ export default function ChatAssistant() {
     }
   };
 
+  // --- Round Table telemetry (TS authority): parse footer server-side, recompute GC, persist state ---
+  const recordRtTelemetry = (content) => {
+    if (!smas || !stayInDebate || !activeId || !content) return;
+    base44.functions.invoke('recordTelemetry', { session_id: activeId, content })
+      .then(r => { if (r.data?.telemetry) setRtTel(r.data.telemetry); })
+      .catch(() => {});
+  };
+
   // --- Send message ---
   const send = async () => {
     const text = input.trim();
@@ -259,7 +271,7 @@ export default function ChatAssistant() {
         // True live streaming for DeepSeek via raw fetch on the gateway's full API route
         const res = await fetchFunctionStream(
           functionName,
-          { messages: next, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, temperature, timezone: currentTimezone(), personas: selectedPersonas },
+          { messages: next, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, temperature, timezone: currentTimezone(), personas: selectedPersonas, session_id: activeId },
           controller.signal
         );
 
@@ -333,6 +345,7 @@ export default function ChatAssistant() {
             return '```' + (lang || '') + '\n' + cleaned + '\n```';
           });
           logIfPrompt(lastMsg.content);
+          recordRtTelemetry(lastMsg.content);
           if (smas) recordPersonaActivations({ content: lastMsg.content, personas: personaList, sessionId: activeId, roundTable: stayInDebate });
           scheduleSave(updated);
           return updated;
@@ -342,12 +355,13 @@ export default function ChatAssistant() {
         // Standard non-streaming response for Gemini
         const res = await base44.functions.invoke(
           functionName,
-          { messages: next, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, temperature, timezone: currentTimezone(), personas: selectedPersonas },
+          { messages: next, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, temperature, timezone: currentTimezone(), personas: selectedPersonas, session_id: activeId },
           { signal: controller.signal }
         );
         if (controller.signal.aborted) return;
         const content = res.data?.content || '(no response)';
         logIfPrompt(content);
+        recordRtTelemetry(content);
         if (smas) recordPersonaActivations({ content, personas: personaList, sessionId: activeId, roundTable: stayInDebate });
         const updated = [...next, { role: 'assistant', content, timestamp: new Date().toISOString() }];
         setMessages(updated);
@@ -468,6 +482,7 @@ export default function ChatAssistant() {
               <Repeat className="w-3 h-3" /> ROUND TABLE
             </button>
           )}
+          {smas && stayInDebate && <ConvergenceBar telemetry={rtTel} />}
           <button
             onClick={() => {
               const newMem = !memoryEnabled;
