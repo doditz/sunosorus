@@ -482,7 +482,7 @@ export default function ChatAssistant() {
               <Repeat className="w-3 h-3" /> ROUND TABLE
             </button>
           )}
-          {smas && stayInDebate && <ConvergenceBar telemetry={rtTel} />}
+          {smas && <ConvergenceBar telemetry={rtTel} />}
           <button
             onClick={() => {
               const newMem = !memoryEnabled;
