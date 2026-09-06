@@ -51,15 +51,16 @@ export function selectLineup(state, records = [], selected = []) {
   for (const id of seed) if (!old.includes(id)) state.seat_tenure[id] = 0;
   state.selection_reason = old.length ? 'roster_repair' : 'initial_context_selection';
 }
-export function shouldRotate(state) {
+export function shouldRotate(state, records = []) {
   if ((state.lineup || []).some(id => id !== MODERATOR && (state.seat_tenure?.[id] || 0) >= ROTATE_AFTER)) return 'R1_cadence';
   if (state.force_rotate) return state.force_rotate;
   const previous = state.previous_focus;
   if (previous && previous !== state.context_profile?.focus && (state.round_index || 0) > 0) return 'R4_context_shift';
-  const scores = state.context_profile?.relevance || {};
-  const bestBench = Math.max(0,...(state.bench || []).map(id=>scores[id]?.score || 0));
-  const weakest = Math.min(1,...(state.lineup || []).filter(id=>id!==MODERATOR).map(id=>scores[id]?.score || 0));
-  if ((state.messages_since_rotate || 0) >= 1 && bestBench - weakest >= 0.35) return 'R4_context_fit';
+  const pool = councilPool(records);
+  const improvesFit = (state.lineup || []).filter(id => id !== MODERATOR).some(out => pool.some(p =>
+    (state.bench || []).includes(p.persona_id) && fit(state, p) - (state.context_profile?.relevance?.[out]?.score || 0) >= 0.35
+    && valid(state.lineup.map(id => id === out ? p.persona_id : id), pool)));
+  if ((state.messages_since_rotate || 0) >= 1 && improvesFit) return 'R4_context_fit';
   const g=state.gc_history || [];
   if (g.length>=3 && Math.abs(g.at(-1)-g.at(-2))<0.03 && Math.abs(g.at(-2)-g.at(-3))<0.03) return 'R2_stagnation';
   if (state.tension_last===false && state.last_pass==='challenge') return 'R3_no_tension';
@@ -76,6 +77,7 @@ export function rotateCouncil(state, records, reason='R1_cadence') {
     if (swaps.length>=limit) break;
     const candidates=pool.filter(p=>originalBench.has(p.persona_id) && !state.lineup.includes(p.persona_id)
       && (state.last_benched_round[p.persona_id] == null || state.round_index-state.last_benched_round[p.persona_id]>=2)
+      && (!reason.startsWith('R4') || fit(state,p) >= fit(state,byId.get(out)) + 0.15)
       && valid(state.lineup.map(id=>id===out?p.persona_id:id),pool));
     candidates.sort((a,b)=>rank(state,b)-rank(state,a) || a.persona_id.localeCompare(b.persona_id));
     const incoming=candidates[0];

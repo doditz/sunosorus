@@ -17,7 +17,7 @@ export async function prepareRoundTable(base44, user, args, records) {
   const text = [...(messages || [])].reverse().find(m=>m.role==='user')?.content || '';
   scoreComplexity(state, `${state.context_profile.summary}\n${text}`);
   selectLineup(state, pool, personas);
-  const reason = shouldRotate(state);
+  const reason = shouldRotate(state, pool);
   if (reason) rotateCouncil(state, pool, reason);
   pickPass(state, text);
   const trace = [];
@@ -27,9 +27,10 @@ export async function prepareRoundTable(base44, user, args, records) {
     for (let i=0; i<Math.min(9,Math.max(0,Number(debug_rounds)||0)); i++) {
       completeCouncilRound(probe);
       selectLineup(probe,pool,personas);
-      const trigger=shouldRotate(probe);
+      const trigger=shouldRotate(probe,pool);
       if(trigger) rotateCouncil(probe,pool,trigger);
-      trace.push({fixture_round:probe.round_index, moderator_present:probe.lineup.includes('DODITZ_AI'), lineup:[...probe.lineup], swaps:probe.rotation_this_turn, blocked:probe.rotation_blocked});
+      const seated = probe.lineup.map(id => pool.find(p => p.persona_id === id));
+      trace.push({fixture_round:probe.round_index, moderator_present:probe.lineup.includes('DODITZ_AI'), balanced:['STRUCTURE','FEEL','GATE'].every(t => seated.some(p => p.team === t)), critical_seat:seated.some(p => p.type === 'atypical_critical'), lineup:[...probe.lineup], swaps:probe.rotation_this_turn, blocked:probe.rotation_blocked});
     }
   }
   state.pending_turn = { id: turn_id || 'diagnostic-only', started_at: new Date().toISOString() };
@@ -40,5 +41,5 @@ export async function prepareRoundTable(base44, user, args, records) {
 }
 export function councilDiagnostic(prepared) {
   const s=prepared.state;
-  return { diagnostic_only:true, persisted:false, context_summary:s.context_profile.summary, focus:s.context_profile.focus, lineup:s.lineup, moderator_present:s.lineup.includes('DODITZ_AI'), inferred_relevance:Object.entries(s.context_profile.relevance).sort((a,b)=>b[1].score-a[1].score).slice(0,4).map(([id,r])=>({id,...r})), scheduling_fixtures:prepared.trace.map(t=>({...t,swaps:t.swaps.map(x=>({out:x.out,in:x.in,reason:x.reason}))})) };
+  return { diagnostic_only:true, persisted:false, context_summary:s.context_profile.summary, focus:s.context_profile.focus, lineup:s.lineup, moderator_present:s.lineup.includes('DODITZ_AI'), inferred_relevance:Object.entries(s.context_profile.relevance).sort((a,b)=>b[1].score-a[1].score).slice(0,4).map(([id,r])=>({id,score:r.score,source_index:r.source_index})), fixture_invariants: { moderator_always_present:prepared.trace.every(t=>t.moderator_present), teams_always_balanced:prepared.trace.every(t=>t.balanced), critical_seat_always_present:prepared.trace.every(t=>t.critical_seat), moderator_never_swapped:prepared.trace.every(t=>t.swaps.every(x=>x.out!=='DODITZ_AI')) }, scheduling_fixtures:prepared.trace.map(t=>({round:t.fixture_round,swaps:t.swaps.map(x=>`${x.out}->${x.in}`),blocked:t.blocked})) };
 }
