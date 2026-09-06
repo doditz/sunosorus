@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { MessageSquare, Sliders, Bookmark, BookOpen, Zap, Brain, BarChart3, Library, History, Activity, Bot, PanelLeftClose, PanelLeftOpen, Settings } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useAuth } from '@/lib/AuthContext';
 
 const NAV = [
   { id: 'chat', label: 'CHAT ASSISTANT', icon: MessageSquare, sym: '▶' },
@@ -18,6 +19,7 @@ const NAV = [
 
 export default function Sidebar({ active, onChange }) {
   const [collapsed, setCollapsed] = useState(false);
+  const { user } = useAuth();
 
   return (
     <aside className={cn(
@@ -50,7 +52,7 @@ export default function Sidebar({ active, onChange }) {
       </div>
 
       <nav className={cn('flex-1 space-y-1', collapsed ? 'p-1.5' : 'p-2')}>
-        {NAV.map(item => {
+        {NAV.filter(item => item.id !== 'diag' || user?.role === 'admin').map(item => {
           const Icon = item.icon;
           const isActive = active === item.id;
           return (

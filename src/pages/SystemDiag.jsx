@@ -3,6 +3,8 @@ import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { Activity, Loader2, Zap, AlertTriangle, Info, XCircle } from 'lucide-react';
 import DiagCheckRow from '@/components/haf/DiagCheckRow';
+import DiagnosticHistory from '@/components/haf/DiagnosticHistory';
+import { reportOperationalError } from '@/lib/report-operational-error';
 
 const SEVERITY_STYLE = {
   warn: { icon: AlertTriangle, cls: 'border-neon-warm/60 text-neon-warm' },
@@ -14,6 +16,7 @@ export default function SystemDiag() {
   const [running, setRunning] = useState(null); // 'quick' | 'full' | null
   const [report, setReport] = useState(null);
   const [error, setError] = useState(null);
+  const [historyRefresh, setHistoryRefresh] = useState(0);
 
   const run = async (mode) => {
     setRunning(mode);
@@ -22,7 +25,9 @@ export default function SystemDiag() {
     try {
       const res = await base44.functions.invoke('runSystemDiag', { mode });
       setReport(res.data);
+      setHistoryRefresh(value => value + 1);
     } catch (e) {
+      reportOperationalError('operation', `runSystemDiag:${mode}`, e);
       setError(e.response?.data?.error || e.message);
     }
     setRunning(null);
@@ -65,8 +70,8 @@ export default function SystemDiag() {
               <div className="text-6xl mb-4 neon-glow-cyan">⬢</div>
               <div className="text-neon-text text-sm font-mono tracking-wider">SYSTEM DIAGNOSTIC IDLE</div>
               <div className="text-neon-muted text-[11px] font-mono mt-3 tracking-wider max-w-lg mx-auto leading-relaxed">
-                QUICK = real reads on every DB entity, secret presence, live DeepSeek API check, knowledge-pipe verification.<br />
-                FULL = quick + live LLM round-trips on the internal and external pipes (uses credits).
+                QUICK = real reads on every DB entity, secret presence, live DeepSeek API check, knowledge-pipe verification, and deterministic repairs.<br />
+                FULL = quick + live LLM round-trips on the internal and external pipes (uses credits). Four matching errors in 24 hours trigger QUICK automatically.
               </div>
             </div>
           )}
@@ -94,6 +99,8 @@ export default function SystemDiag() {
                 <div className="text-[11px] text-neon-muted mt-2 space-x-3">
                   <span>{report.summary.passed}/{report.summary.total_checks} CHECKS PASSED</span>
                   <span>· {report.summary.audit_warnings} AUDIT WARNING(S)</span>
+                  <span>· {report.summary.repair_count} REPAIR(S)</span>
+                  <span>· {report.trigger.replace('_', ' ').toUpperCase()}</span>
                   <span>· MODE {report.mode.toUpperCase()}</span>
                   <span>· {report.duration_ms}ms TOTAL</span>
                   <span>· {new Date(report.generated_at).toLocaleString()}</span>
@@ -115,6 +122,17 @@ export default function SystemDiag() {
               </div>
 
               <div>
+                <div className="text-[10px] uppercase tracking-widest text-neon-cyan font-mono mb-2">◈ SAFE REPAIRS ({report.repairs.length})</div>
+                <div className="space-y-1.5">
+                  {report.repairs.map((repair, i) => (
+                    <div key={i} className="border border-neon-green/40 bg-neon-green/5 px-3 py-2 rounded-sm font-mono text-[11px] text-neon-text">
+                      {repair.name} · <span className="text-neon-green">{repair.status.toUpperCase()}</span> · {repair.changes} CHANGE(S)
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div>
                 <div className="text-[10px] uppercase tracking-widest text-neon-cyan font-mono mb-2">◈ AUDIT &amp; OPTIMIZATION FINDINGS ({report.audit.length})</div>
                 <div className="space-y-1.5">
                   {report.audit.map((a, i) => {
@@ -131,6 +149,8 @@ export default function SystemDiag() {
               </div>
             </>
           )}
+
+          <DiagnosticHistory refreshKey={historyRefresh} />
         </div>
       </div>
     </div>

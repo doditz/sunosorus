@@ -10,6 +10,8 @@ import Login from '@/pages/Login';
 import Register from '@/pages/Register';
 import ForgotPassword from '@/pages/ForgotPassword';
 import ResetPassword from '@/pages/ResetPassword';
+import OperationalMonitor from '@/components/OperationalMonitor';
+import AppErrorBoundary from '@/components/AppErrorBoundary';
 
 function App() {
 
@@ -17,12 +19,13 @@ function App() {
     <AuthProvider>
       <QueryClientProvider client={queryClientInstance}>
         <Router>
+          <OperationalMonitor />
           <Routes>
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/reset-password" element={<ResetPassword />} />
-            <Route element={<ProtectedRoute />}>
+            <Route element={<AppErrorBoundary><ProtectedRoute /></AppErrorBoundary>}>
               <Route path="/" element={<CompositorStudio />} />
               <Route path="*" element={<PageNotFound />} />
             </Route>
