@@ -22,7 +22,7 @@ export default function CouncilRotationPanel({ state, loading }) {
           {[...swaps].reverse().map((s,i) => <li key={`${s.at}-${s.out}-${s.in}-${i}`} className="border-l border-border pl-3">
             <div>[{formatTimestamp(s.timestamp)}] After round {s.at}: {s.out} → {s.in} · {s.reason}</div>
             <p>{s.rationale}</p>
-            {s.evidence && <p className="italic">Context evidence: “{s.evidence}”</p>}
+            {s.evidence && <p className="italic">Latest user direction: “{s.evidence}”</p>}
           </li>)}
         </ol>
       </details>}
