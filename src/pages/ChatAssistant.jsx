@@ -289,6 +289,7 @@ export default function ChatAssistant() {
 
     const controller = new AbortController();
     abortRef.current = controller;
+    let completedMessages = null;
 
     try {
       let sessionId = sessionIdRef.current;
@@ -324,6 +325,7 @@ export default function ChatAssistant() {
         });
         if (controller.signal.aborted) throw new DOMException('Cancelled', 'AbortError');
         const updated = [...next, { role: 'assistant', content: streamed.display, timestamp: new Date().toISOString() }];
+        completedMessages = updated;
         setMessages(updated);
         logIfPrompt(streamed.content);
         await recordRtTelemetry(streamed.content, sessionId, turnId);
@@ -337,14 +339,16 @@ export default function ChatAssistant() {
           { messages: next, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, temperature, timezone: currentTimezone(), personas: selectedPersonas, session_id: sessionId, turn_id: turnId },
           { signal: controller.signal }
         );
-        if (controller.signal.aborted) return;
-        const content = res.data?.content || '(no response)';
+        if (controller.signal.aborted) throw new DOMException('Cancelled', 'AbortError');
+        const content = res.data?.content;
+        if (!content) throw new Error('The council returned an empty reply; the round was not counted.');
+        const updated = [...next, { role: 'assistant', content, timestamp: new Date().toISOString() }];
+        completedMessages = updated;
+        setMessages(updated);
         logIfPrompt(content);
         await recordRtTelemetry(content, sessionId, turnId);
         if (smas) recordPersonaActivations({ content, personas: personaList, sessionId, roundTable: stayInDebate });
-        const updated = [...next, { role: 'assistant', content, timestamp: new Date().toISOString() }];
-        setMessages(updated);
-        scheduleSave(updated);
+        scheduleSave(updated, sessionId);
       }
     } catch (e) {
       if (controller.signal.aborted || e.name === 'AbortError' || e.name === 'CanceledError' || e.code === 'ERR_CANCELED') {
@@ -352,7 +356,7 @@ export default function ChatAssistant() {
         setMessages(updated);
         scheduleSave(updated);
       } else {
-        const updated = [...next, { role: 'assistant', content: `✗ ERROR: ${e.message}` }];
+        const updated = [...(completedMessages || next), { role: 'assistant', content: `✗ ERROR: ${e.message}`, timestamp: new Date().toISOString() }];
         setMessages(updated);
         scheduleSave(updated);
       }
@@ -386,7 +390,7 @@ export default function ChatAssistant() {
 
       <div className="flex-1 flex flex-col min-h-0">
         {/* Toolbar */}
-        <div className="border-b border-neon-cyan/30 px-4 py-3 flex items-center gap-3 bg-neon-surface/40 flex-wrap">
+        <fieldset disabled={loading} className="min-w-0 border-b border-neon-cyan/30 px-4 py-3 flex items-center gap-3 bg-neon-surface/40 flex-wrap">
           <Brain className="w-4 h-4 text-neon-cyan" />
           <span className="text-[10px] font-mono uppercase tracking-widest text-neon-cyan">◈ CHAT MODULE</span>
           {activeSession && (
@@ -515,7 +519,7 @@ export default function ChatAssistant() {
               <Download className="w-3 h-3 mr-1.5" /> EXPORT
             </Button>
           </div>
-        </div>
+        </fieldset>
 
         {smas && stayInDebate && <CouncilRotationPanel state={councilState} loading={loading} />}
 

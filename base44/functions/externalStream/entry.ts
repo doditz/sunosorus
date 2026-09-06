@@ -1,7 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
-import { SUNO_KNOWLEDGE } from '../suno_knowledge.ts';
+import { secrets } from 'base44:runtime';
 import { buildSmasBlock } from './haf_band.ts';
-import { defaultState, scoreComplexity, selectLineup, shouldRotate, rotateCouncil, pickPass, buildStatusHeader, buildPassScript, TELEMETRY_CONTRACT } from './smas_engine.ts';
+import { prepareRoundTable, councilDiagnostic } from '../../shared/roundTable.ts';
 
 function todayISO() {
   return new Date().toISOString().slice(0, 10);
@@ -99,43 +99,28 @@ function sanitizeFences(content) {
   });
 }
 
-Deno.serve(async (req) => {
+export default async function(req) {
   try {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const { messages, model, smas_enabled, memory_enabled = true, personas = [], stay_in_debate = false, temperature, timezone = 'America/Toronto', session_id = null } = await req.json();
+    const args = await req.json();
+    const { messages, model, smas_enabled, memory_enabled = true, personas = [], stay_in_debate = false, temperature, timezone = 'America/Toronto', session_id = null, debug_smas = false } = args;
+    if (!Array.isArray(messages) || !messages.length) return Response.json({ error: 'messages required' }, { status: 400 });
     const temp = (typeof temperature === 'number' && temperature >= 0 && temperature <= 1.5) ? temperature : 0.62;
 
-    let smasBlock = '';
-    let rtHeader = '';
-    let rtScript = '';
+    let smasBlock = '', rtHeader = '', rtScript = '';
     if (smas_enabled) {
-      const personaRecords = await base44.entities.Persona.filter({ active: true }, '-created_date', 100).catch(() => []);
+      const personaRecords = await base44.entities.Persona.filter({ active: true }, '-created_date', 100);
       if (stay_in_debate) {
-        // ROUND TABLE — TS state machine is the authority (header truth, event-driven rotation)
-        let rtState = null;
-        if (session_id) {
-          const sess = await base44.entities.ChatSession.get(session_id).catch(() => null);
-          if (sess && sess.round_table_state && sess.round_table_state.mode === 'ROUND_TABLE') rtState = sess.round_table_state;
-        }
-        if (!rtState) rtState = defaultState();
-        const lastUserMsg = [...(messages || [])].reverse().find(m => m.role === 'user');
-        const lastUserText = lastUserMsg ? lastUserMsg.content : '';
-        scoreComplexity(rtState, lastUserText);
-        selectLineup(rtState, personaRecords || [], personas);
-        const rotateReason = shouldRotate(rtState);
-        if (rotateReason) rotateCouncil(rtState, personaRecords || [], rotateReason);
-        pickPass(rtState, lastUserText);
-        rtHeader = buildStatusHeader(rtState);
-        rtScript = buildPassScript(rtState.pass_type) + '\n\n' + TELEMETRY_CONTRACT;
-        smasBlock = buildSmasBlock(personaRecords || [], rtState.lineup, true);
-        if (session_id) {
-          await base44.entities.ChatSession.update(session_id, { round_table_state: rtState }).catch(() => {});
-        }
+        const prepared = await prepareRoundTable(base44, user, args, personaRecords);
+        smasBlock = prepared.block;
+        rtHeader = prepared.header;
+        rtScript = prepared.script;
+        if (debug_smas) return Response.json(councilDiagnostic(prepared));
       } else {
-        smasBlock = buildSmasBlock(personaRecords || [], personas, false);
+        smasBlock = buildSmasBlock(personaRecords, personas, false);
       }
     }
 
@@ -162,7 +147,7 @@ Deno.serve(async (req) => {
 
     const system = buildSystemPrompt(smas_enabled, rules || [], model, knowledgeBase, smasBlock) + timeBlock;
 
-    const apiKey = Deno.env.get('DEEEPSEEK_API_KEY');
+    const apiKey = secrets.get('DEEEPSEEK_API_KEY');
     if (!apiKey) throw new Error('DEEEPSEEK_API_KEY secret is not set');
 
     const payload = [
@@ -221,4 +206,4 @@ Deno.serve(async (req) => {
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }
-});
+}

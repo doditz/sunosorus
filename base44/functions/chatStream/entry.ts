@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { buildSmasBlock } from './haf_band.ts';
-import { defaultState, scoreComplexity, selectLineup, shouldRotate, rotateCouncil, pickPass, buildStatusHeader, buildPassScript, TELEMETRY_CONTRACT } from './smas_engine.ts';
+import { prepareRoundTable, councilDiagnostic } from '../../shared/roundTable.ts';
 
 // Today's date for grounding — prevents models from claiming pre-2025 training cutoffs as "current".
 function todayISO() {
@@ -95,57 +95,28 @@ function sanitizeFences(content) {
   });
 }
 
-Deno.serve(async (req) => {
+export default async function(req) {
   try {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const { messages, model, smas_enabled, memory_enabled = true, personas = [], stay_in_debate = false, debug_smas = false, timezone = 'America/Toronto', session_id = null } = await req.json();
+    const args = await req.json();
+    const { messages, model, smas_enabled, memory_enabled = true, personas = [], stay_in_debate = false, debug_smas = false, timezone = 'America/Toronto', session_id = null } = args;
+    if (!Array.isArray(messages) || !messages.length) return Response.json({ error: 'messages required' }, { status: 400 });
 
-    let smasBlock = '';
-    let rtHeader = '';
-    let rtScript = '';
-    let rtState = null;
-    let rtRotation = null;
+    let smasBlock = '', rtHeader = '', rtScript = '';
     if (smas_enabled) {
-      const personaRecords = await base44.entities.Persona.filter({ active: true }, '-created_date', 100).catch(() => []);
+      const personaRecords = await base44.entities.Persona.filter({ active: true }, '-created_date', 100);
       if (stay_in_debate) {
-        // ROUND TABLE — TS state machine is the authority (header truth, event-driven rotation)
-        if (session_id) {
-          const sess = await base44.entities.ChatSession.get(session_id).catch(() => null);
-          if (sess && sess.round_table_state && sess.round_table_state.mode === 'ROUND_TABLE') rtState = sess.round_table_state;
-        }
-        if (!rtState) rtState = defaultState();
-        const lastUserMsg = [...(messages || [])].reverse().find(m => m.role === 'user');
-        const lastUserText = lastUserMsg ? lastUserMsg.content : '';
-        scoreComplexity(rtState, lastUserText);
-        selectLineup(rtState, personaRecords || [], personas);
-        const rotateReason = shouldRotate(rtState);
-        if (rotateReason) rtRotation = rotateCouncil(rtState, personaRecords || [], rotateReason);
-        pickPass(rtState, lastUserText);
-        rtHeader = buildStatusHeader(rtState);
-        rtScript = buildPassScript(rtState.pass_type) + '\n\n' + TELEMETRY_CONTRACT;
-        smasBlock = buildSmasBlock(personaRecords || [], rtState.lineup, true);
-        if (session_id) {
-          await base44.entities.ChatSession.update(session_id, { round_table_state: rtState }).catch(() => {});
-        }
+        const prepared = await prepareRoundTable(base44, user, args, personaRecords);
+        smasBlock = prepared.block;
+        rtHeader = prepared.header;
+        rtScript = prepared.script;
+        if (debug_smas) return Response.json(councilDiagnostic(prepared));
       } else {
-        smasBlock = buildSmasBlock(personaRecords || [], personas, false);
+        smasBlock = buildSmasBlock(personaRecords, personas, false);
       }
-    }
-
-    if (debug_smas) {
-      return Response.json({
-        stay_in_debate_flag: stay_in_debate,
-        round_table: rtState ? { tier: rtState.tier, T: rtState.T, pass: rtState.pass_type, lineup: rtState.lineup, bench_size: (rtState.bench || []).length, rotation: rtRotation, header: rtHeader } : null,
-        continuous_block_present: smasBlock.includes('CONTINUOUS DEBATE MODE — ACTIVE'),
-        header_continuous_on: smasBlock.includes('CONTINUOUS DEBATE: ON'),
-        lineup_mode: smasBlock.includes('LINEUP MODE: LOCKED') ? 'LOCKED' : (smasBlock.includes('LINEUP MODE: AUTO') ? 'AUTO' : 'NONE'),
-        anti_echo_rule_present: smasBlock.includes('ANTI-ECHO PROTOCOL'),
-        anti_echo_seated: /■ (PUNK_FACE|ATYP_COMPOSER|CRIT_LYRIC|BOUNDARY_PUSH|GAUNTLET)/.test(smasBlock.split('BENCH (')[0]),
-        smas_block_chars: smasBlock.length
-      });
     }
 
     let rules = [];
@@ -192,4 +163,4 @@ Deno.serve(async (req) => {
     // Treat integration failure as a gateway timeout as requested for the internal pipeline
     return Response.json({ error: error.message }, { status: 504 });
   }
-});
+}

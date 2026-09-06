@@ -27,6 +27,10 @@ export default async function readDebateStream(response, onProgress) {
     buffer += decoder.decode();
     if (buffer.trim()) consume(buffer.trim());
     if (!completed || !content.trim()) throw new Error('The reply stream ended before completion; the council round was not counted.');
+    content = content.replace(/```([a-zA-Z0-9_-]*)\n?([\s\S]*?)```/g, (_m, lang, body) => {
+      const cleaned = body.replace(/\([^)]*\)/g, '').replace(/\*\*|__|\*|_/g, '').split('\n').filter(line => !/^\s*(Note|Operator.?s? note|Copy this|Paste this|Rien d.autre|Si Suno|This is|Here is)\b/i.test(line)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+      return '```' + lang + '\n' + cleaned + '\n```';
+    });
     return { content, display: display() };
   } finally { reader.releaseLock(); }
 }
