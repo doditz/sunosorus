@@ -16,6 +16,7 @@ import { fetchFunctionStream } from '@/lib/functions-fetch';
 import { recordPersonaActivations } from '@/lib/persona-activity';
 import { loadSettings, saveSettingsPatch, getSettingsCache } from '@/lib/user-settings';
 import { currentTimezone } from '@/lib/time-format';
+import { externalizeMessages, hydrateMessages } from '@/lib/chat-message-storage';
 
 const GREETING = {
   role: 'assistant',
@@ -97,14 +98,17 @@ export default function ChatAssistant() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const openSession = (s) => {
+  const openSession = async (s) => {
     if (loading) return;
     userTouchedRef.current = true;
     if (saveTimer.current) clearTimeout(saveTimer.current);
     sessionIdRef.current = s.id;
     setCouncilState(s.round_table_state || null);
     setActiveId(s.id);
-    setMessages(Array.isArray(s.messages) && s.messages.length > 0 ? s.messages : [GREETING]);
+    const storedMessages = Array.isArray(s.messages) && s.messages.length > 0 ? s.messages : [GREETING];
+    setMessages(storedMessages);
+    const restoredMessages = await hydrateMessages(storedMessages);
+    if (sessionIdRef.current === s.id) setMessages(restoredMessages);
     if (s.model) setModel(s.model);
     if (typeof s.smas_enabled === 'boolean') setSmas(s.smas_enabled);
     if (typeof s.stay_in_debate === 'boolean') setStayInDebate(s.stay_in_debate);
@@ -151,16 +155,17 @@ export default function ChatAssistant() {
       const hasUserMsg = msgs.some(m => m.role === 'user');
       if (!hasUserMsg) return;
 
+      const persistedMessages = await externalizeMessages(msgs);
       if (sessionId) {
         await base44.entities.ChatSession.update(sessionId, {
-          messages: msgs, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, temperature,
+          messages: persistedMessages, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, temperature,
           base_style_prompt: baseRef.current.style, base_lyrics: baseRef.current.lyrics
         });
       } else {
         const firstUser = msgs.find(m => m.role === 'user');
         const title = (firstUser?.content || 'New Session').slice(0, 60);
         const created = await base44.entities.ChatSession.create({
-          title, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, temperature, messages: msgs,
+          title, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, temperature, messages: persistedMessages,
           base_style_prompt: baseRef.current.style, base_lyrics: baseRef.current.lyrics
         });
         sessionIdRef.current = created.id;
@@ -176,16 +181,17 @@ export default function ChatAssistant() {
     if (saveTimer.current) clearTimeout(saveTimer.current);
     const hasUserMsg = messages.some(m => m.role === 'user');
     if (!hasUserMsg) return;
+    const persistedMessages = await externalizeMessages(messages);
     if (sessionIdRef.current) {
       await base44.entities.ChatSession.update(sessionIdRef.current, {
-        messages, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, temperature,
+        messages: persistedMessages, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, temperature,
         base_style_prompt: baseRef.current.style, base_lyrics: baseRef.current.lyrics
       });
     } else {
       const firstUser = messages.find(m => m.role === 'user');
       const title = (firstUser?.content || 'New Session').slice(0, 60);
       const created = await base44.entities.ChatSession.create({
-        title, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, temperature, messages,
+        title, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, temperature, messages: persistedMessages,
         base_style_prompt: baseRef.current.style, base_lyrics: baseRef.current.lyrics
       });
       sessionIdRef.current = created.id;
@@ -293,13 +299,14 @@ export default function ChatAssistant() {
 
     try {
       let sessionId = sessionIdRef.current;
+      const persistedNext = await externalizeMessages(next);
       if (!sessionId) {
-        const created = await base44.entities.ChatSession.create({ title: text.slice(0, 60), model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, temperature, messages: next, base_style_prompt: baseRef.current.style, base_lyrics: baseRef.current.lyrics });
+        const created = await base44.entities.ChatSession.create({ title: text.slice(0, 60), model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, temperature, messages: persistedNext, base_style_prompt: baseRef.current.style, base_lyrics: baseRef.current.lyrics });
         sessionId = created.id;
         sessionIdRef.current = sessionId;
         setActiveId(sessionId);
       } else {
-        await base44.entities.ChatSession.update(sessionId, { messages: next });
+        await base44.entities.ChatSession.update(sessionId, { messages: persistedNext });
       }
       if (controller.signal.aborted) throw new DOMException('Cancelled', 'AbortError');
       const turnId = crypto.randomUUID();

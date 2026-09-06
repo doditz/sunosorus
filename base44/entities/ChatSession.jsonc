@@ -40,11 +40,11 @@
     "round_table_state": {
       "type": "object",
       "additionalProperties": true,
-      "description": "SMAS Round Table state machine: tier/T, pass machine, lineup/bench, gc/ars/smrce histories, rotation log, minority archive, swap log, last telemetry. TS-authoritative."
+      "description": "SMAS Round Table state machine state."
     },
     "messages": {
       "type": "array",
-      "description": "Chat message history",
+      "description": "Chat message history; oversized message bodies are stored in files.",
       "items": {
         "type": "object",
         "properties": {
@@ -58,6 +58,13 @@
           },
           "content": {
             "type": "string"
+          },
+          "content_file_url": {
+            "type": "string",
+            "description": "Full text file URL when content exceeds the inline limit."
+          },
+          "content_length": {
+            "type": "number"
           },
           "persona": {
             "type": "string",
