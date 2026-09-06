@@ -4,6 +4,8 @@ import { Button } from '@/components/ui/button';
 import { Activity, Loader2, Zap, AlertTriangle, Info, XCircle } from 'lucide-react';
 import DiagCheckRow from '@/components/haf/DiagCheckRow';
 import DiagnosticHistory from '@/components/haf/DiagnosticHistory';
+import AutomationConfig from '@/components/haf/AutomationConfig';
+import AdminNotificationPanel from '@/components/haf/AdminNotificationPanel';
 import { reportOperationalError } from '@/lib/report-operational-error';
 
 const SEVERITY_STYLE = {
@@ -17,6 +19,7 @@ export default function SystemDiag() {
   const [report, setReport] = useState(null);
   const [error, setError] = useState(null);
   const [historyRefresh, setHistoryRefresh] = useState(0);
+  const [focusRunId, setFocusRunId] = useState(null);
 
   const run = async (mode) => {
     setRunning(mode);
@@ -64,7 +67,9 @@ export default function SystemDiag() {
       </div>
 
       <div className="flex-1 overflow-y-auto p-6 scan-lines">
-        <div className="max-w-3xl space-y-6">
+        <div className="max-w-5xl space-y-6">
+          <AutomationConfig onSaved={() => setHistoryRefresh(value => value + 1)} />
+          <AdminNotificationPanel refreshKey={historyRefresh} onRun={setFocusRunId} />
           {!report && !running && !error && (
             <div className="text-center py-20">
               <div className="text-6xl mb-4 neon-glow-cyan">⬢</div>
@@ -150,7 +155,7 @@ export default function SystemDiag() {
             </>
           )}
 
-          <DiagnosticHistory refreshKey={historyRefresh} />
+          <DiagnosticHistory refreshKey={historyRefresh} focusRunId={focusRunId} />
         </div>
       </div>
     </div>

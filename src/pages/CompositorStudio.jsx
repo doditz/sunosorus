@@ -11,6 +11,7 @@ import StyleLibrary from './StyleLibrary';
 import GenerationHistory from './GenerationHistory';
 import SystemDiag from './SystemDiag';
 import AppSettings from './AppSettings';
+import AdminNotificationBanner from '@/components/haf/AdminNotificationBanner';
 
 export default function CompositorStudio() {
   const [active, setActive] = useState('chat');
@@ -23,7 +24,8 @@ export default function CompositorStudio() {
   };
 
   return (
-    <div className="h-screen w-screen flex bg-neon-bg text-neon-text overflow-hidden">
+    <div className="relative h-screen w-screen flex bg-neon-bg text-neon-text overflow-hidden">
+      <AdminNotificationBanner onOpen={() => setActive('diag')} />
       <Sidebar active={active} onChange={setActive} />
       <main className="flex-1 flex flex-col min-w-0">
         {active === 'chat' && <ChatAssistant />}

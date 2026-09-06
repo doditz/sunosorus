@@ -54,6 +54,10 @@
         "type": "object",
         "additionalProperties": true
       }
+    },
+    "config_snapshot": {
+      "type": "object",
+      "additionalProperties": true
     }
   },
   "required": [
