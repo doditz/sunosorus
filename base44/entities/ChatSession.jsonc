@@ -44,7 +44,7 @@
     },
     "messages": {
       "type": "array",
-      "description": "Chat message history; oversized message bodies are stored in files.",
+      "description": "Chat message history; oversized message bodies are gzip-compressed and stored in files, with a semantic summary kept inline for the memory system.",
       "items": {
         "type": "object",
         "properties": {
@@ -57,14 +57,24 @@
             ]
           },
           "content": {
-            "type": "string"
+            "type": "string",
+            "description": "Inline preview (truncated to INLINE_LIMIT). Full content is in content_file_url."
           },
           "content_file_url": {
             "type": "string",
-            "description": "Full text file URL when content exceeds the inline limit."
+            "description": "Gzip-compressed file URL when content exceeds the inline limit."
           },
           "content_length": {
-            "type": "number"
+            "type": "number",
+            "description": "Full content length in characters."
+          },
+          "compressed": {
+            "type": "boolean",
+            "description": "Whether the file is gzip-compressed."
+          },
+          "semantic_summary": {
+            "type": "string",
+            "description": "Compact semantic extract (~1000 chars) for memory system access without file download."
           },
           "persona": {
             "type": "string",
