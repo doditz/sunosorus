@@ -1,0 +1,37 @@
+{
+  "name": "Promote Accepted Styles to Template Library",
+  "description": "When a user gives high positive feedback (rating=accepted) on a generation, auto-update or create the matching StyleTemplate.",
+  "trigger": {
+    "condition": "${ (.trigger.data.rating == \"accepted\") }",
+    "config": {
+      "trigger_type": "entity",
+      "events": [
+        "create"
+      ],
+      "entity_name": "PromptFeedback"
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "promote_accepted_styles_to_template_library",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "run_function": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "promoteStyleTemplate",
+            "args": {}
+          },
+          "then": "end"
+        }
+      }
+    ]
+  },
+  "x-base44-migrated-from-automation": {
+    "legacy_payload_function": "promoteStyleTemplate"
+  }
+}

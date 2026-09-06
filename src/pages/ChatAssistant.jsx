@@ -10,6 +10,8 @@ import SessionBasePanel from '@/components/haf/SessionBasePanel';
 import PersonaSelector from '@/components/haf/PersonaSelector';
 import TempSlider from '@/components/haf/TempSlider';
 import ConvergenceBar from '@/components/haf/ConvergenceBar';
+import CouncilRotationPanel from '@/components/haf/CouncilRotationPanel';
+import readDebateStream from '@/components/haf/readDebateStream';
 import { fetchFunctionStream } from '@/lib/functions-fetch';
 import { recordPersonaActivations } from '@/lib/persona-activity';
 import { loadSettings, saveSettingsPatch, getSettingsCache } from '@/lib/user-settings';
@@ -36,6 +38,8 @@ export default function ChatAssistant() {
   const [selectedPersonas, setSelectedPersonas] = useState([]);
   const [savedFlash, setSavedFlash] = useState(false);
   const [rtTel, setRtTel] = useState(null);
+  const [councilState, setCouncilState] = useState(null);
+  const sessionIdRef = useRef(null);
   const scrollRef = useRef(null);
   const saveTimer = useRef(null);
   const abortRef = useRef(null);
@@ -73,6 +77,15 @@ export default function ChatAssistant() {
   }, []);
 
   useEffect(() => {
+    if (!activeId) return;
+    return base44.entities.ChatSession.subscribe(event => {
+      if (event.id !== activeId || !event.data?.round_table_state) return;
+      setCouncilState(event.data.round_table_state);
+      setRtTel(event.data.round_table_state.last_telemetry || null);
+    });
+  }, [activeId]);
+
+  useEffect(() => {
     (async () => {
       const s = await loadSettings().catch(() => null);
       if (s && !userTouchedRef.current) applyDefaults(s);
@@ -85,6 +98,11 @@ export default function ChatAssistant() {
   }, []);
 
   const openSession = (s) => {
+    if (loading) return;
+    userTouchedRef.current = true;
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    sessionIdRef.current = s.id;
+    setCouncilState(s.round_table_state || null);
     setActiveId(s.id);
     setMessages(Array.isArray(s.messages) && s.messages.length > 0 ? s.messages : [GREETING]);
     if (s.model) setModel(s.model);
@@ -99,6 +117,11 @@ export default function ChatAssistant() {
   };
 
   const newSession = () => {
+    if (loading) return;
+    userTouchedRef.current = true;
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    sessionIdRef.current = null;
+    setCouncilState(null);
     setActiveId(null);
     setMessages([GREETING]);
     setInput('');
@@ -114,21 +137,22 @@ export default function ChatAssistant() {
   };
 
   const deleteSession = async (id) => {
+    if (loading) return;
     await base44.entities.ChatSession.delete(id);
     if (id === activeId) newSession();
     loadSessions();
   };
 
   // --- Auto-save (debounced) ---
-  const scheduleSave = useCallback((msgs) => {
+  const scheduleSave = useCallback((msgs, sessionId = sessionIdRef.current) => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(async () => {
       // only save sessions that have real user content beyond the greeting
       const hasUserMsg = msgs.some(m => m.role === 'user');
       if (!hasUserMsg) return;
 
-      if (activeId) {
-        await base44.entities.ChatSession.update(activeId, {
+      if (sessionId) {
+        await base44.entities.ChatSession.update(sessionId, {
           messages: msgs, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, temperature,
           base_style_prompt: baseRef.current.style, base_lyrics: baseRef.current.lyrics
         });
@@ -139,6 +163,7 @@ export default function ChatAssistant() {
           title, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, temperature, messages: msgs,
           base_style_prompt: baseRef.current.style, base_lyrics: baseRef.current.lyrics
         });
+        sessionIdRef.current = created.id;
         setActiveId(created.id);
       }
       loadSessions();
@@ -151,8 +176,8 @@ export default function ChatAssistant() {
     if (saveTimer.current) clearTimeout(saveTimer.current);
     const hasUserMsg = messages.some(m => m.role === 'user');
     if (!hasUserMsg) return;
-    if (activeId) {
-      await base44.entities.ChatSession.update(activeId, {
+    if (sessionIdRef.current) {
+      await base44.entities.ChatSession.update(sessionIdRef.current, {
         messages, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, temperature,
         base_style_prompt: baseRef.current.style, base_lyrics: baseRef.current.lyrics
       });
@@ -163,6 +188,7 @@ export default function ChatAssistant() {
         title, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, temperature, messages,
         base_style_prompt: baseRef.current.style, base_lyrics: baseRef.current.lyrics
       });
+      sessionIdRef.current = created.id;
       setActiveId(created.id);
     }
     loadSessions();
@@ -223,7 +249,7 @@ export default function ChatAssistant() {
     if (blocks.length >= 2) {
       base44.entities.GenerationLog.create({
         source: 'chat',
-        session_id: activeId || undefined,
+        session_id: sessionIdRef.current || undefined,
         model,
         smas_enabled: smas,
         style_prompt: blocks[0],
@@ -232,12 +258,13 @@ export default function ChatAssistant() {
     }
   };
 
-  // --- Round Table telemetry (TS authority): parse footer server-side, recompute GC, persist state ---
-  const recordRtTelemetry = (content) => {
-    if (!smas || !stayInDebate || !activeId || !content) return;
-    base44.functions.invoke('recordTelemetry', { session_id: activeId, content })
-      .then(r => { if (r.data?.telemetry) setRtTel(r.data.telemetry); })
-      .catch(() => {});
+  // Await completion so a subsequent turn cannot read stale counters or reuse a turn ID.
+  const recordRtTelemetry = async (content, sessionId, turnId) => {
+    if (!smas || !stayInDebate || !sessionId || !content) return;
+    const result = await base44.functions.invoke('recordTelemetry', { session_id: sessionId, turn_id: turnId, content });
+    if (result.data?.error) throw new Error(result.data.error);
+    setRtTel(result.data?.telemetry || null);
+    if (result.data?.state) setCouncilState(result.data.state);
   };
 
   // --- Send message ---
@@ -246,11 +273,11 @@ export default function ChatAssistant() {
     if (!text || loading) return;
     const next = [...messages, { role: 'user', content: text, timestamp: new Date().toISOString() }];
     captureBase(text);
-    const isFirstUserMsg = !activeId && !messages.some(m => m.role === 'user');
+    userTouchedRef.current = true;
+    if (saveTimer.current) clearTimeout(saveTimer.current);
     setMessages(next);
     setInput('');
     setLoading(true);
-    if (isFirstUserMsg) scheduleSave(next);
 
     const prevAssistant = [...messages].reverse().find(m => m.role === 'assistant');
     if (prevAssistant && messages.some(m => m.role === 'user')) {
@@ -264,6 +291,17 @@ export default function ChatAssistant() {
     abortRef.current = controller;
 
     try {
+      let sessionId = sessionIdRef.current;
+      if (!sessionId) {
+        const created = await base44.entities.ChatSession.create({ title: text.slice(0, 60), model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, temperature, messages: next, base_style_prompt: baseRef.current.style, base_lyrics: baseRef.current.lyrics });
+        sessionId = created.id;
+        sessionIdRef.current = sessionId;
+        setActiveId(sessionId);
+      } else {
+        await base44.entities.ChatSession.update(sessionId, { messages: next });
+      }
+      if (controller.signal.aborted) throw new DOMException('Cancelled', 'AbortError');
+      const turnId = crypto.randomUUID();
       const isDeepSeek = model.startsWith('deepseek');
       const functionName = isDeepSeek ? 'externalStream' : 'chatStream';
 
@@ -271,7 +309,7 @@ export default function ChatAssistant() {
         // True live streaming for DeepSeek via raw fetch on the gateway's full API route
         const res = await fetchFunctionStream(
           functionName,
-          { messages: next, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, temperature, timezone: currentTimezone(), personas: selectedPersonas, session_id: activeId },
+          { messages: next, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, temperature, timezone: currentTimezone(), personas: selectedPersonas, session_id: sessionId, turn_id: turnId },
           controller.signal
         );
 
@@ -280,89 +318,30 @@ export default function ChatAssistant() {
           throw new Error(`API ${res.status}: ${errText}`);
         }
 
-        const reader = res.body.getReader();
-        const decoder = new TextDecoder('utf-8');
-        let buffer = '';
-        let fullThink = '';
-        let fullContent = '';
-
-        // Add a placeholder message to be updated
-        setMessages(prev => [...prev, { role: 'assistant', content: '', timestamp: new Date().toISOString() }]);
-
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
-          
-          let newlineIdx;
-          while ((newlineIdx = buffer.indexOf('\n')) >= 0) {
-            const line = buffer.slice(0, newlineIdx).trim();
-            buffer = buffer.slice(newlineIdx + 1);
-            if (line.startsWith('data: ') && line !== 'data: [DONE]') {
-              try {
-                const data = JSON.parse(line.substring(6));
-                const delta = data.choices?.[0]?.delta || {};
-                
-                if (delta.reasoning_content) {
-                  fullThink += delta.reasoning_content;
-                }
-                if (delta.content) {
-                  fullContent += delta.content;
-                }
-                
-                let display = '';
-                if (fullThink) {
-                  display += `<think>\n${fullThink}\n</think>\n\n`;
-                }
-                display += fullContent;
-                
-                setMessages(prev => {
-                  const updated = [...prev];
-                  updated[updated.length - 1].content = display;
-                  return updated;
-                });
-              } catch (e) {
-                // Ignore parse errors on partial chunks
-              }
-            }
-          }
-        }
-        
-        // Ensure final state is sanitized and saved
-        setMessages(prev => {
-          const updated = [...prev];
-          const lastMsg = updated[updated.length - 1];
-          // Basic sanitize for fences at the end
-          lastMsg.content = lastMsg.content.replace(/```([a-zA-Z]*)\n?([\s\S]*?)```/g, (_m, lang, body) => {
-            const cleaned = body
-              .replace(/\([^)]*\)/g, '')
-              .replace(/\*\*|__|\*|_/g, '')
-              .split('\n')
-              .filter(line => !/^\s*(Note|Operator.?s? note|Copy this|Paste this|Rien d.autre|Si Suno|This is|Here is)\b/i.test(line))
-              .join('\n')
-              .replace(/\n{3,}/g, '\n\n')
-              .trim();
-            return '```' + (lang || '') + '\n' + cleaned + '\n```';
-          });
-          logIfPrompt(lastMsg.content);
-          recordRtTelemetry(lastMsg.content);
-          if (smas) recordPersonaActivations({ content: lastMsg.content, personas: personaList, sessionId: activeId, roundTable: stayInDebate });
-          scheduleSave(updated);
-          return updated;
+        setMessages([...next, { role: 'assistant', content: '', timestamp: new Date().toISOString() }]);
+        const streamed = await readDebateStream(res, display => {
+          setMessages(prev => [...prev.slice(0, -1), { ...prev[prev.length - 1], content: display }]);
         });
+        if (controller.signal.aborted) throw new DOMException('Cancelled', 'AbortError');
+        const updated = [...next, { role: 'assistant', content: streamed.display, timestamp: new Date().toISOString() }];
+        setMessages(updated);
+        logIfPrompt(streamed.content);
+        await recordRtTelemetry(streamed.content, sessionId, turnId);
+        if (smas) recordPersonaActivations({ content: streamed.content, personas: personaList, sessionId, roundTable: stayInDebate });
+        scheduleSave(updated, sessionId);
 
       } else {
         // Standard non-streaming response for Gemini
         const res = await base44.functions.invoke(
           functionName,
-          { messages: next, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, temperature, timezone: currentTimezone(), personas: selectedPersonas, session_id: activeId },
+          { messages: next, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, temperature, timezone: currentTimezone(), personas: selectedPersonas, session_id: sessionId, turn_id: turnId },
           { signal: controller.signal }
         );
         if (controller.signal.aborted) return;
         const content = res.data?.content || '(no response)';
         logIfPrompt(content);
-        recordRtTelemetry(content);
-        if (smas) recordPersonaActivations({ content, personas: personaList, sessionId: activeId, roundTable: stayInDebate });
+        await recordRtTelemetry(content, sessionId, turnId);
+        if (smas) recordPersonaActivations({ content, personas: personaList, sessionId, roundTable: stayInDebate });
         const updated = [...next, { role: 'assistant', content, timestamp: new Date().toISOString() }];
         setMessages(updated);
         scheduleSave(updated);
@@ -518,7 +497,7 @@ export default function ChatAssistant() {
             <ContextMeter messages={messages} model={model} />
             <Button
               onClick={saveNow}
-              disabled={!hasUserMsg}
+              disabled={!hasUserMsg || loading}
               variant="ghost"
               className="text-neon-cyan hover:text-neon-green h-7 px-2 text-[10px] font-mono"
               title="Save session"
@@ -537,6 +516,8 @@ export default function ChatAssistant() {
             </Button>
           </div>
         </div>
+
+        {smas && stayInDebate && <CouncilRotationPanel state={councilState} loading={loading} />}
 
         {(base.style || base.lyrics) && (
           <SessionBasePanel
