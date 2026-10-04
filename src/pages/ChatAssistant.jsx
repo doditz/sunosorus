@@ -381,7 +381,7 @@ export default function ChatAssistant() {
   const hasUserMsg = messages.some(m => m.role === 'user');
 
   return (
-    <div className="flex-1 flex min-h-0 bg-neon-bg">
+    <div className="flex-1 flex min-h-0 min-w-0 bg-neon-bg">
       <SessionHistory
         sessions={sessions}
         activeId={activeId}
@@ -395,7 +395,7 @@ export default function ChatAssistant() {
         loading={sessionsLoading}
       />
 
-      <div className="flex-1 flex flex-col min-h-0">
+      <div className="flex-1 flex flex-col min-h-0 min-w-0">
         {/* Toolbar */}
         <fieldset disabled={loading} className="min-w-0 border-b border-neon-cyan/30 px-2 py-2 md:px-4 md:py-3 flex items-center gap-2 md:gap-3 bg-neon-surface/40 overflow-x-auto md:flex-wrap md:overflow-visible scrollbar-hide">
           <Brain className="w-4 h-4 text-neon-cyan" />
@@ -545,7 +545,7 @@ export default function ChatAssistant() {
         )}
 
         {/* Messages */}
-        <div ref={scrollRef} className="flex-1 overflow-y-auto p-3 md:p-6 space-y-3 md:space-y-4 scan-lines">
+        <div ref={scrollRef} className="flex-1 overflow-y-auto overflow-x-hidden p-3 md:p-6 space-y-3 md:space-y-4 scan-lines">
           {messages.map((m, i) => (
             <ChatMessage key={i} message={m} />
           ))}
@@ -568,7 +568,7 @@ export default function ChatAssistant() {
 
         {/* Input */}
         <div className="border-t border-neon-cyan/30 p-2 md:p-3 bg-neon-surface/40">
-          <div className="flex gap-2">
+          <div className="flex gap-2 min-w-0">
             <textarea
               value={input}
               onChange={e => { userTouchedRef.current = true; setInput(e.target.value); }}

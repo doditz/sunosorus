@@ -73,7 +73,7 @@ export default function ChatMessage({ message }) {
 
   return (
     <div className="flex justify-start">
-      <div className="max-w-[85%] rounded-sm px-4 py-2.5 text-sm font-mono border bg-neon-surface/60 border-neon-cyan/40 text-neon-text">
+      <div className="max-w-[85%] min-w-0 overflow-hidden rounded-sm px-4 py-2.5 text-sm font-mono border bg-neon-surface/60 border-neon-cyan/40 text-neon-text">
         <div className="text-[9px] text-neon-cyan mb-1 tracking-widest">▶ NEURONAS{ts ? ` · [${ts}]` : ''}</div>
         {parts.map((p, i) => {
           if (p.type === 'text') {

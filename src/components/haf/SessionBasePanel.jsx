@@ -39,7 +39,7 @@ export default function SessionBasePanel({ base, onClear }) {
                 <span className="text-[9px] font-mono text-neon-cyan uppercase">Style Base</span>
                 <CopyBtn text={base.style} />
               </div>
-              <pre className="text-[10px] font-mono text-neon-text whitespace-pre-wrap max-h-32 overflow-y-auto">{base.style}</pre>
+              <pre className="text-[10px] font-mono text-neon-text whitespace-pre-wrap break-words max-h-32 overflow-y-auto">{base.style}</pre>
             </div>
           )}
           {base.lyrics && (
@@ -48,7 +48,7 @@ export default function SessionBasePanel({ base, onClear }) {
                 <span className="text-[9px] font-mono text-neon-cyan uppercase">Lyrics Base</span>
                 <CopyBtn text={base.lyrics} />
               </div>
-              <pre className="text-[10px] font-mono text-neon-text whitespace-pre-wrap max-h-40 overflow-y-auto">{base.lyrics}</pre>
+              <pre className="text-[10px] font-mono text-neon-text whitespace-pre-wrap break-words max-h-40 overflow-y-auto">{base.lyrics}</pre>
             </div>
           )}
         </div>
