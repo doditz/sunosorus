@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
+import { useIsMobile } from '@/hooks/use-mobile';
 import Sidebar from '@/components/haf/Sidebar';
+import MobileNav from '@/components/haf/MobileNav';
 import ChatAssistant from './ChatAssistant';
 import AgentChat from './AgentChat';
 import PromptBuilder from './PromptBuilder';
@@ -16,6 +18,7 @@ import AdminNotificationBanner from '@/components/haf/AdminNotificationBanner';
 export default function CompositorStudio() {
   const [active, setActive] = useState('chat');
   const [builderPreset, setBuilderPreset] = useState(null);
+  const isMobile = useIsMobile();
 
   const loadTemplate = (template) => {
     // Bump preset ref so the Builder re-hydrates even if the same template is loaded twice.
@@ -24,9 +27,10 @@ export default function CompositorStudio() {
   };
 
   return (
-    <div className="relative h-screen w-screen flex bg-neon-bg text-neon-text overflow-hidden">
+    <div className="relative h-screen w-screen flex flex-col bg-neon-bg text-neon-text overflow-hidden">
       <AdminNotificationBanner onOpen={() => setActive('diag')} />
-      <Sidebar active={active} onChange={setActive} />
+      <div className="flex-1 flex min-h-0">
+      {!isMobile && <Sidebar active={active} onChange={setActive} />}
       <main className="flex-1 flex flex-col min-w-0">
         {active === 'chat' && <ChatAssistant />}
         {active === 'agent' && <AgentChat />}
@@ -40,6 +44,8 @@ export default function CompositorStudio() {
         {active === 'guide' && <ReferenceGuide />}
         {active === 'settings' && <AppSettings />}
       </main>
+      </div>
+      {isMobile && <MobileNav active={active} onChange={setActive} />}
     </div>
   );
 }
