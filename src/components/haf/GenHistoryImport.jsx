@@ -2,8 +2,9 @@ import React, { useState, useRef } from 'react';
 import { Upload, Loader2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { parseHMF, HMF_EXAMPLE } from '@/lib/hmf-format';
 
-const EXAMPLE = '[{"genre":"trap","bpm":140,"style_prompt":"dark 808s, ...","lyrics":"[Verse] ...","tags":["808","dark"]}]';
+const JSON_EXAMPLE = '[{"genre":"trap","bpm":140,"style_prompt":"dark 808s, ...","lyrics":"[Verse] ...","tags":["808","dark"]}]';
 
 /**
  * Import dialog: accepts a JSON array of GenerationLog-shaped objects.
@@ -27,30 +28,37 @@ export default function GenHistoryImport({ open, onOpenChange, onImport }) {
 
   const doImport = async () => {
     setError('');
-    let arr;
-    try {
-      const parsed = JSON.parse(text);
-      arr = Array.isArray(parsed) ? parsed : [parsed];
-    } catch {
-      setError('Invalid JSON. Paste a JSON array of generation objects.');
-      return;
+    const trimmed = text.trim();
+
+    // Try JSON first; fall back to homemade format (HMF).
+    let records = [];
+    if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
+      let arr;
+      try {
+        const parsed = JSON.parse(trimmed);
+        arr = Array.isArray(parsed) ? parsed : [parsed];
+      } catch {
+        setError('Invalid JSON. Fix the JSON or switch to homemade format.');
+        return;
+      }
+      records = arr
+        .filter(r => r && typeof r.style_prompt === 'string' && r.style_prompt.trim())
+        .map(r => ({
+          source: 'builder',
+          genre: typeof r.genre === 'string' ? r.genre : '',
+          bpm: typeof r.bpm === 'number' ? r.bpm : undefined,
+          model: typeof r.model === 'string' ? r.model : 'manual',
+          smas_enabled: typeof r.smas_enabled === 'boolean' ? r.smas_enabled : false,
+          style_prompt: r.style_prompt,
+          lyrics: typeof r.lyrics === 'string' ? r.lyrics : '',
+          tags: Array.isArray(r.tags) ? r.tags : [],
+        }));
+    } else {
+      records = parseHMF(trimmed);
     }
 
-    const records = arr
-      .filter(r => r && typeof r.style_prompt === 'string' && r.style_prompt.trim())
-      .map(r => ({
-        source: 'builder',
-        genre: typeof r.genre === 'string' ? r.genre : '',
-        bpm: typeof r.bpm === 'number' ? r.bpm : undefined,
-        model: typeof r.model === 'string' ? r.model : 'manual',
-        smas_enabled: typeof r.smas_enabled === 'boolean' ? r.smas_enabled : false,
-        style_prompt: r.style_prompt,
-        lyrics: typeof r.lyrics === 'string' ? r.lyrics : '',
-        tags: Array.isArray(r.tags) ? r.tags : [],
-      }));
-
     if (records.length === 0) {
-      setError('No valid entries found. Each entry needs at least a "style_prompt" string.');
+      setError('No valid entries found. JSON needs "style_prompt"; HMF needs {style}...{/style}.');
       return;
     }
 
@@ -73,10 +81,11 @@ export default function GenHistoryImport({ open, onOpenChange, onImport }) {
           <DialogTitle className="text-neon-cyan font-mono text-sm tracking-wider">◈ IMPORT GENERATIONS</DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
-          <div className="text-[11px] font-mono text-neon-muted leading-relaxed">
-            Paste a JSON array (or load a file). Each entry needs at minimum a <span className="text-neon-green">"style_prompt"</span> string.
-            Optional fields: <span className="text-neon-cyan">genre, bpm, model, smas_enabled, lyrics, tags</span>.
-            <br />Example: <code className="text-neon-warm">{EXAMPLE}</code>
+          <div className="text-[11px] font-mono text-neon-muted leading-relaxed space-y-1">
+            <div>Auto-detects <span className="text-neon-green">JSON</span> (starts with <code>[</code> or <code>{'{'}</code>) or <span className="text-neon-green">homemade format</span> (HMF tag blocks).</div>
+            <div>JSON — each entry needs <span className="text-neon-cyan">"style_prompt"</span>; optional: genre, bpm, model, lyrics, tags.</div>
+            <div className="text-neon-muted/80">JSON example: <code className="text-neon-warm">{JSON_EXAMPLE}</code></div>
+            <div className="text-neon-muted/80 whitespace-pre-wrap">HMF example:{'\n'}<code className="text-neon-warm">{HMF_EXAMPLE}</code></div>
           </div>
           <input
             ref={fileRef}
@@ -98,7 +107,7 @@ export default function GenHistoryImport({ open, onOpenChange, onImport }) {
             value={text}
             onChange={e => setText(e.target.value)}
             rows={10}
-            placeholder={EXAMPLE}
+            placeholder={JSON_EXAMPLE}
             className="w-full bg-neon-surface border border-neon-cyan/30 rounded-sm px-3 py-2 text-xs font-mono text-neon-text placeholder:text-neon-muted/50 focus:outline-none focus:border-neon-green resize-none"
           />
           {error && <div className="text-[11px] font-mono text-neon-danger">{error}</div>}

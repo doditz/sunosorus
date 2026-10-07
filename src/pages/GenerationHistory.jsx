@@ -6,6 +6,7 @@ import CopyBox from '@/components/haf/CopyBox';
 import ConfirmDialog from '@/components/haf/ConfirmDialog';
 import GenHistoryImport from '@/components/haf/GenHistoryImport';
 import GenHistoryManualAdd from '@/components/haf/GenHistoryManualAdd';
+import { serializeHMF } from '@/lib/hmf-format';
 import { formatTimestamp } from '@/lib/time-format';
 
 export default function GenerationHistory() {
@@ -56,6 +57,17 @@ export default function GenerationHistory() {
     URL.revokeObjectURL(url);
   };
 
+  const exportHMF = () => {
+    const text = serializeHMF(logs);
+    const blob = new Blob([text], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `haf-generation-history-${new Date().toISOString().slice(0, 10)}.hmf.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   const importRecords = async (records) => {
     await base44.entities.GenerationLog.bulkCreate(records);
     load();
@@ -80,7 +92,10 @@ export default function GenerationHistory() {
             <Upload className="w-3 h-3 mr-1.5" /> IMPORT
           </Button>
           <Button onClick={exportJSON} disabled={logs.length === 0} variant="ghost" className="text-neon-cyan hover:bg-neon-cyan/10 h-7 px-2 text-[10px] font-mono border border-neon-cyan/30">
-            <Download className="w-3 h-3 mr-1.5" /> EXPORT
+            <Download className="w-3 h-3 mr-1.5" /> EXPORT JSON
+          </Button>
+          <Button onClick={exportHMF} disabled={logs.length === 0} variant="ghost" className="text-neon-cyan hover:bg-neon-cyan/10 h-7 px-2 text-[10px] font-mono border border-neon-cyan/30">
+            <Download className="w-3 h-3 mr-1.5" /> EXPORT HMF
           </Button>
           <Button onClick={() => setConfirmDeleteAll(true)} disabled={logs.length === 0} variant="ghost" className="text-neon-danger hover:bg-neon-danger/10 h-7 px-2 text-[10px] font-mono border border-neon-danger/30">
             <Trash2 className="w-3 h-3 mr-1.5" /> DELETE ALL
