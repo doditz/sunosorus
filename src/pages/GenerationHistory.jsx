@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
-import { History, RefreshCw, Loader2, Trash2, ChevronDown, ChevronRight } from 'lucide-react';
+import { History, RefreshCw, Loader2, Trash2, ChevronDown, ChevronRight, Download, Upload, Plus } from 'lucide-react';
 import CopyBox from '@/components/haf/CopyBox';
 import ConfirmDialog from '@/components/haf/ConfirmDialog';
+import GenHistoryImport from '@/components/haf/GenHistoryImport';
+import GenHistoryManualAdd from '@/components/haf/GenHistoryManualAdd';
 import { formatTimestamp } from '@/lib/time-format';
 
 export default function GenerationHistory() {
@@ -11,6 +13,9 @@ export default function GenerationHistory() {
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
+  const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [manualOpen, setManualOpen] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -26,13 +31,60 @@ export default function GenerationHistory() {
     load();
   };
 
+  const deleteAll = async () => {
+    await base44.entities.GenerationLog.deleteMany({});
+    setConfirmDeleteAll(false);
+    load();
+  };
+
+  const exportJSON = () => {
+    const payload = logs.map(l => ({
+      genre: l.genre || '',
+      bpm: l.bpm || undefined,
+      model: l.model || '',
+      smas_enabled: l.smas_enabled || false,
+      style_prompt: l.style_prompt || '',
+      lyrics: l.lyrics || '',
+      tags: l.tags || [],
+    }));
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `haf-generation-history-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const importRecords = async (records) => {
+    await base44.entities.GenerationLog.bulkCreate(records);
+    load();
+  };
+
+  const addManual = async (record) => {
+    await base44.entities.GenerationLog.create(record);
+    load();
+  };
+
   return (
     <div className="flex-1 flex flex-col min-h-0 bg-neon-bg">
       <div className="border-b border-neon-cyan/30 px-4 py-3 flex items-center gap-3 bg-neon-surface/40">
         <History className="w-4 h-4 text-neon-cyan" />
         <span className="text-[10px] font-mono uppercase tracking-widest text-neon-cyan">◈ GENERATION HISTORY</span>
         <span className="text-[10px] font-mono text-neon-muted ml-2">{logs.length} ENTRIES · PRIVATE TO YOU</span>
-        <div className="ml-auto">
+        <div className="ml-auto flex items-center gap-1">
+          <Button onClick={() => setManualOpen(true)} variant="ghost" className="text-neon-green hover:bg-neon-green/10 h-7 px-2 text-[10px] font-mono border border-neon-green/30">
+            <Plus className="w-3 h-3 mr-1.5" /> ADD
+          </Button>
+          <Button onClick={() => setImportOpen(true)} variant="ghost" className="text-neon-cyan hover:bg-neon-cyan/10 h-7 px-2 text-[10px] font-mono border border-neon-cyan/30">
+            <Upload className="w-3 h-3 mr-1.5" /> IMPORT
+          </Button>
+          <Button onClick={exportJSON} disabled={logs.length === 0} variant="ghost" className="text-neon-cyan hover:bg-neon-cyan/10 h-7 px-2 text-[10px] font-mono border border-neon-cyan/30">
+            <Download className="w-3 h-3 mr-1.5" /> EXPORT
+          </Button>
+          <Button onClick={() => setConfirmDeleteAll(true)} disabled={logs.length === 0} variant="ghost" className="text-neon-danger hover:bg-neon-danger/10 h-7 px-2 text-[10px] font-mono border border-neon-danger/30">
+            <Trash2 className="w-3 h-3 mr-1.5" /> DELETE ALL
+          </Button>
           <Button onClick={load} variant="ghost" className="text-neon-cyan hover:text-neon-green h-7 px-2 text-[10px] font-mono">
             <RefreshCw className="w-3 h-3 mr-1.5" /> REFRESH
           </Button>
@@ -112,6 +164,18 @@ export default function GenerationHistory() {
         confirmLabel="DELETE"
         onConfirm={() => confirmDelete && remove(confirmDelete)}
       />
+
+      <ConfirmDialog
+        open={confirmDeleteAll}
+        onOpenChange={setConfirmDeleteAll}
+        title="Delete ALL History?"
+        description={`This will permanently remove all ${logs.length} generation log entries. This action cannot be undone.`}
+        confirmLabel="DELETE ALL"
+        onConfirm={deleteAll}
+      />
+
+      <GenHistoryImport open={importOpen} onOpenChange={setImportOpen} onImport={importRecords} />
+      <GenHistoryManualAdd open={manualOpen} onOpenChange={setManualOpen} onAdd={addManual} />
     </div>
   );
 }
