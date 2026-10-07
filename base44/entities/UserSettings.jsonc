@@ -21,6 +21,11 @@
       "default": true,
       "description": "Sparse Memory rules applied by default."
     },
+    "default_generation_history": {
+      "type": "boolean",
+      "default": true,
+      "description": "Inter-generation history check on by default. When enabled, the model reviews the user's previous Suno prompts before generating to avoid repetition. Records are per-user and private \u2014 never shared across accounts."
+    },
     "default_temperature": {
       "type": "number",
       "default": 0.62,

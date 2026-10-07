@@ -103,7 +103,7 @@ export default async function(req) {
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
     const args = await req.json();
-    const { messages, model, smas_enabled, memory_enabled = true, personas = [], stay_in_debate = false, debug_smas = false, timezone = 'America/Toronto', session_id = null } = args;
+    const { messages, model, smas_enabled, memory_enabled = true, generation_history_enabled = true, personas = [], stay_in_debate = false, debug_smas = false, timezone = 'America/Toronto', session_id = null } = args;
     if (!Array.isArray(messages) || !messages.length) return Response.json({ error: 'messages required' }, { status: 400 });
 
     let smasBlock = '', rtHeader = '', rtScript = '';
@@ -137,7 +137,7 @@ export default async function(req) {
       console.warn("Failed to load knowledge base:", e);
     }
 
-    const genHistory = await buildGenerationHistoryBlock(base44, user.email, { excludeSessionId: session_id });
+    const genHistory = generation_history_enabled ? await buildGenerationHistoryBlock(base44, user.email, { excludeSessionId: session_id }) : '';
 
     const nowIso = new Date().toISOString();
     const firstTs = (messages || []).find(m => m.timestamp)?.timestamp || nowIso;

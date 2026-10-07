@@ -107,7 +107,7 @@ export default async function(req) {
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
     const args = await req.json();
-    const { messages, model, smas_enabled, memory_enabled = true, personas = [], stay_in_debate = false, temperature, timezone = 'America/Toronto', session_id = null, debug_smas = false } = args;
+    const { messages, model, smas_enabled, memory_enabled = true, generation_history_enabled = true, personas = [], stay_in_debate = false, temperature, timezone = 'America/Toronto', session_id = null, debug_smas = false } = args;
     if (!Array.isArray(messages) || !messages.length) return Response.json({ error: 'messages required' }, { status: 400 });
     const temp = (typeof temperature === 'number' && temperature >= 0 && temperature <= 1.5) ? temperature : 0.62;
 
@@ -142,7 +142,7 @@ export default async function(req) {
       console.warn("Failed to load knowledge base:", e);
     }
 
-    const genHistory = await buildGenerationHistoryBlock(base44, user.email, { excludeSessionId: session_id });
+    const genHistory = generation_history_enabled ? await buildGenerationHistoryBlock(base44, user.email, { excludeSessionId: session_id }) : '';
 
     const nowIso = new Date().toISOString();
     const firstTs = (messages || []).find(m => m.timestamp)?.timestamp || nowIso;

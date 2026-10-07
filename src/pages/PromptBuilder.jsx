@@ -83,7 +83,7 @@ export default function PromptBuilder({ preset }) {
     setResult(null);
     try {
       const res = await base44.functions.invoke('generatePrompt', {
-        model, smas_enabled: smas, memory_enabled: memoryEnabled, quebecois,
+        model, smas_enabled: smas, memory_enabled: memoryEnabled, generation_history_enabled: true, quebecois,
         genre, bpm, theme, lyrics_draft: lyricsDraft,
         structure_preset: structurePreset,
         tags: allTags

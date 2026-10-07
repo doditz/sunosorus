@@ -32,11 +32,11 @@ export async function buildGenerationHistoryBlock(base44, userEmail, opts = {}) 
       })
       .join('\n');
 
-    return `\n\n=== INTER-GENERATION HISTORY — PREVIOUSLY GENERATED PROMPTS ===
-The following Suno prompts have ALREADY been generated for this user across all sessions.
+    return `\n\n=== INTER-GENERATION HISTORY — PREVIOUSLY GENERATED PROMPTS (PRIVATE, PER-USER) ===
+The following Suno prompts have ALREADY been generated for this user. These are PRIVATE records — they belong to this user only and are never shared with anyone else.
 BEFORE you finalize any new prompt, scan this list. DO NOT produce the same style combinations, the same lyric structures, or the same instrument/mood pairings.
 Your job is to DIVERSIFY — propose something that hasn't been done yet, or evolve an existing direction in a meaningfully different way.
-If the user's current request is close to a previous generation, explicitly note the overlap and propose a distinct variation.
+TRANSPARENCY RULE: If the user's current request overlaps with any generation listed below, you MUST briefly mention it (e.g. "I see GEN #3 already explored X — here's how this one differs:") before presenting your new proposal. If there is no overlap, state that you checked the history and confirmed no repetition.
 
 ${entries}
 === END INTER-GENERATION HISTORY ===`;

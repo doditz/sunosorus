@@ -115,7 +115,7 @@ Deno.serve(async (req) => {
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
     const body = await req.json();
-    const { smas_enabled, quebecois, model, memory_enabled = true, ...params } = body;
+    const { smas_enabled, quebecois, model, memory_enabled = true, generation_history_enabled = true, ...params } = body;
 
     let rules = [];
     if (memory_enabled) {
@@ -134,7 +134,7 @@ Deno.serve(async (req) => {
       console.warn("Failed to load knowledge base:", e);
     }
 
-    const genHistory = await buildGenerationHistoryBlock(base44, user.email, { excludeSessionId: body.session_id || null });
+    const genHistory = generation_history_enabled ? await buildGenerationHistoryBlock(base44, user.email, { excludeSessionId: body.session_id || null }) : '';
     const systemPrompt = buildSystemPrompt({ smasEnabled: smas_enabled, quebecois, memoryRules: rules || [], knowledge: knowledgeBase }) + genHistory;
     const userPrompt = buildUserPrompt(params);
 

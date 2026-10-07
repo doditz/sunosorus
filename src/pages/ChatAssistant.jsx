@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
-import { Send, Loader2, Users, Brain, Save, Download, Check, Square, Repeat } from 'lucide-react';
+import { Send, Loader2, Users, Brain, Save, Download, Check, Square, Repeat, History } from 'lucide-react';
 import { MODELS } from '@/lib/haf-data';
 import SessionHistory from '@/components/haf/SessionHistory';
 import ContextMeter from '@/components/haf/ContextMeter';
@@ -34,6 +34,7 @@ export default function ChatAssistant() {
   const [smas, setSmas] = useState(true);
   const [stayInDebate, setStayInDebate] = useState(false);
   const [memoryEnabled, setMemoryEnabled] = useState(true);
+  const [genHistoryEnabled, setGenHistoryEnabled] = useState(true);
   const [temperature, setTemperature] = useState(0.62);
   const [personaList, setPersonaList] = useState([]);
   const [selectedPersonas, setSelectedPersonas] = useState([]);
@@ -57,6 +58,7 @@ export default function ChatAssistant() {
     setSmas(s.default_smas ?? true);
     setStayInDebate(s.default_stay_in_debate ?? false);
     setMemoryEnabled(s.default_memory_enabled ?? true);
+    setGenHistoryEnabled(s.default_generation_history ?? true);
     setTemperature(typeof s.default_temperature === 'number' ? s.default_temperature : 0.62);
     setSelectedPersonas(Array.isArray(s.default_personas) ? s.default_personas : []);
   };
@@ -113,6 +115,7 @@ export default function ChatAssistant() {
     if (typeof s.smas_enabled === 'boolean') setSmas(s.smas_enabled);
     if (typeof s.stay_in_debate === 'boolean') setStayInDebate(s.stay_in_debate);
     if (typeof s.memory_enabled === 'boolean') setMemoryEnabled(s.memory_enabled);
+    if (typeof s.generation_history_enabled === 'boolean') setGenHistoryEnabled(s.generation_history_enabled);
     setTemperature(typeof s.temperature === 'number' ? s.temperature : 0.62);
     const b = { style: s.base_style_prompt || '', lyrics: s.base_lyrics || '' };
     baseRef.current = b;
@@ -317,7 +320,7 @@ export default function ChatAssistant() {
         // True live streaming for DeepSeek via raw fetch on the gateway's full API route
         const res = await fetchFunctionStream(
           functionName,
-          { messages: next, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, temperature, timezone: currentTimezone(), personas: selectedPersonas, session_id: sessionId, turn_id: turnId },
+          { messages: next, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, generation_history_enabled: genHistoryEnabled, temperature, timezone: currentTimezone(), personas: selectedPersonas, session_id: sessionId, turn_id: turnId },
           controller.signal
         );
 
@@ -343,7 +346,7 @@ export default function ChatAssistant() {
         // Standard non-streaming response for Gemini
         const res = await base44.functions.invoke(
           functionName,
-          { messages: next, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, temperature, timezone: currentTimezone(), personas: selectedPersonas, session_id: sessionId, turn_id: turnId },
+          { messages: next, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, generation_history_enabled: genHistoryEnabled, temperature, timezone: currentTimezone(), personas: selectedPersonas, session_id: sessionId, turn_id: turnId },
           { signal: controller.signal }
         );
         if (controller.signal.aborted) throw new DOMException('Cancelled', 'AbortError');
@@ -490,6 +493,22 @@ export default function ChatAssistant() {
             title="Toggle Sparse Memory (Global Rules)"
           >
             <Brain className="w-3 h-3" /> SPARSE MEMORY
+          </button>
+          <button
+            onClick={() => {
+              userTouchedRef.current = true;
+              const v = !genHistoryEnabled;
+              setGenHistoryEnabled(v);
+              saveSettingsPatch({ default_generation_history: v }).catch(() => {});
+            }}
+            className={`flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-1 rounded-sm border transition-colors ${
+              genHistoryEnabled
+                ? 'bg-neon-green/10 border-neon-green text-neon-green neon-glow-green'
+                : 'bg-neon-bg border-neon-muted text-neon-muted'
+            }`}
+            title="Inter-Generation History: checks your previous Suno prompts before generating to avoid repetition. Private to your account — never shared with other users."
+          >
+            <History className="w-3 h-3" /> GEN HISTORY
           </button>
           <TempSlider
             value={temperature}
