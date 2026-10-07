@@ -83,9 +83,33 @@ export default function GenHistoryImport({ open, onOpenChange, onImport }) {
         <div className="space-y-3">
           <div className="text-[11px] font-mono text-neon-muted leading-relaxed space-y-1">
             <div>Auto-detects <span className="text-neon-green">JSON</span> (starts with <code>[</code> or <code>{'{'}</code>) or <span className="text-neon-green">homemade format</span> (HMF tag blocks).</div>
-            <div>JSON — each entry needs <span className="text-neon-cyan">"style_prompt"</span>; optional: genre, bpm, model, lyrics, tags.</div>
-            <div className="text-neon-muted/80">JSON example: <code className="text-neon-warm">{JSON_EXAMPLE}</code></div>
-            <div className="text-neon-muted/80 whitespace-pre-wrap">HMF example:{'\n'}<code className="text-neon-warm">{HMF_EXAMPLE}</code></div>
+          </div>
+
+          {/* HMF explanation */}
+          <div className="border border-neon-cyan/20 rounded-sm p-3 bg-neon-surface/30 space-y-2">
+            <div className="text-[10px] font-mono uppercase tracking-widest text-neon-cyan">▶ Homemade Format (HMF)</div>
+            <div className="text-[11px] font-mono text-neon-muted space-y-1">
+              <div><span className="text-neon-green">{`{lyrics}`}</span> … <span className="text-neon-green">{`{/lyrics}`}</span> — lyrics block (optional, supports <code>[Verse]</code>/<code>[Chorus]</code> tags inside)</div>
+              <div><span className="text-neon-green">{`{style}`}</span> … <span className="text-neon-green">{`{/style}`}</span> — Suno style prompt <span className="text-neon-warm">(required)</span></div>
+              <div><span className="text-neon-green">{`{blocked}`}</span> … <span className="text-neon-green">{`{/blocked}`}</span> — exclusion tags, space-separated (e.g. <code>-acoustic -guitar</code>)</div>
+              <div className="text-neon-muted/70 pt-1">Multiple entries: separate with a blank line. Each needs at least a <span className="text-neon-cyan">{`{style}`}</span> block.</div>
+            </div>
+            <div className="bg-neon-bg border border-neon-muted/30 rounded-sm p-2.5">
+              <div className="text-[9px] font-mono text-neon-muted mb-1 uppercase tracking-widest">▶ Example</div>
+              <pre className="text-[11px] font-mono text-neon-warm whitespace-pre-wrap break-words">{HMF_EXAMPLE}</pre>
+            </div>
+          </div>
+
+          {/* JSON explanation */}
+          <div className="border border-neon-cyan/20 rounded-sm p-3 bg-neon-surface/30 space-y-1">
+            <div className="text-[10px] font-mono uppercase tracking-widest text-neon-cyan">▶ JSON Format</div>
+            <div className="text-[11px] font-mono text-neon-muted">
+              Array of objects — each needs <span className="text-neon-cyan">"style_prompt"</span>; optional: genre, bpm, model, lyrics, tags.
+            </div>
+            <div className="bg-neon-bg border border-neon-muted/30 rounded-sm p-2.5">
+              <div className="text-[9px] font-mono text-neon-muted mb-1 uppercase tracking-widest">▶ Example</div>
+              <pre className="text-[11px] font-mono text-neon-warm whitespace-pre-wrap break-words">{JSON_EXAMPLE}</pre>
+            </div>
           </div>
           <input
             ref={fileRef}
