@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { buildGenerationHistoryBlock } from '../../shared/generationHistory.ts';
 
 // NEURONAS µSMAS system prompt builder
 function buildSystemPrompt({ smasEnabled, quebecois, memoryRules = [], knowledge = '' }) {
@@ -133,7 +134,8 @@ Deno.serve(async (req) => {
       console.warn("Failed to load knowledge base:", e);
     }
 
-    const systemPrompt = buildSystemPrompt({ smasEnabled: smas_enabled, quebecois, memoryRules: rules || [], knowledge: knowledgeBase });
+    const genHistory = await buildGenerationHistoryBlock(base44, user.email, { excludeSessionId: body.session_id || null });
+    const systemPrompt = buildSystemPrompt({ smasEnabled: smas_enabled, quebecois, memoryRules: rules || [], knowledge: knowledgeBase }) + genHistory;
     const userPrompt = buildUserPrompt(params);
 
     let result;

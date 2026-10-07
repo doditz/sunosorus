@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { buildSmasBlock } from './haf_band.ts';
 import { prepareRoundTable, councilDiagnostic } from '../../shared/roundTable.ts';
+import { buildGenerationHistoryBlock } from '../../shared/generationHistory.ts';
 
 // Today's date for grounding — prevents models from claiming pre-2025 training cutoffs as "current".
 function todayISO() {
@@ -136,11 +137,13 @@ export default async function(req) {
       console.warn("Failed to load knowledge base:", e);
     }
 
+    const genHistory = await buildGenerationHistoryBlock(base44, user.email, { excludeSessionId: session_id });
+
     const nowIso = new Date().toISOString();
     const firstTs = (messages || []).find(m => m.timestamp)?.timestamp || nowIso;
     const timeBlock = `\n\n=== SESSION TIME CONTEXT ===\nTimezone: ${timezone}\nSession started: [${fmtTs(firstTs, timezone)}]\nCurrent time: [${fmtTs(nowIso, timezone)}]\nEvery message in the transcript is preceded by its [DD/MM/YY, HH:mm] timestamp. Use this chronology (order, gaps, elapsed time) when reasoning about the session.\n=== END SESSION TIME CONTEXT ===`;
 
-    const system = buildSystemPrompt(smas_enabled, rules || [], model, knowledgeBase, smasBlock) + timeBlock;
+    const system = buildSystemPrompt(smas_enabled, rules || [], model, knowledgeBase, smasBlock) + timeBlock + genHistory;
 
     const history = (messages || [])
       .map(m => `${m.timestamp ? '[' + fmtTs(m.timestamp, timezone) + '] ' : ''}${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content}`)
