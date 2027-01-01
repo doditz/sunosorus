@@ -9,9 +9,14 @@ export default function PersonaActivityBoard() {
 
   useEffect(() => {
     (async () => {
+      const me = await base44.auth.me().catch(() => null);
+      if (!me?.id) {
+        setRows([]);
+        return;
+      }
       const [acts, logs] = await Promise.all([
-        base44.entities.PersonaActivation.list('-created_date', 1000).catch(() => []),
-        base44.entities.GenerationLog.filter({ source: 'chat' }, '-created_date', 500).catch(() => [])
+        base44.entities.PersonaActivation.filter({ created_by_id: me.id }, '-created_date', 1000).catch(() => []),
+        base44.entities.GenerationLog.filter({ created_by_id: me.id, source: 'chat' }, '-created_date', 500).catch(() => [])
       ]);
       const promptSessions = new Set(logs.map(l => l.session_id).filter(Boolean));
       const agg = {};
