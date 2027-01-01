@@ -23,7 +23,7 @@ export default async function(req) {
       state = defaultState();
     } else {
       const sess = await base44.entities.ChatSession.get(session_id);
-      if (!sess || (sess.created_by_id ? sess.created_by_id !== user.id : sess.created_by !== user.email)) return Response.json({ error: 'Forbidden' }, { status: 403 });
+      if (!sess || sess.created_by_id !== user.id) return Response.json({ error: 'Forbidden' }, { status: 403 });
       state = (sess && sess.round_table_state && sess.round_table_state.mode === 'ROUND_TABLE')
         ? sess.round_table_state
         : defaultState();

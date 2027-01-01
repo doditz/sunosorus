@@ -142,7 +142,7 @@ Deno.serve(async (req) => {
     if (DEEPSEEK_MODELS.includes(model)) {
       result = await callDeepSeek({ model, systemPrompt, userPrompt });
     } else {
-      result = await base44.integrations.Core.InvokeLLM({
+      result = await base44.asServiceRole.integrations.Core.InvokeLLM({
         prompt: `${systemPrompt}\n\n---\n\n${userPrompt}`,
         model: GEMINI_MAP[model] || 'gemini_3_flash',
         response_json_schema: {
@@ -176,7 +176,7 @@ Deno.serve(async (req) => {
           .map((r, i) => `${i + 1}. [${r.category}|P${r.priority || 5}] ${r.rule}${r.context ? ` (because: ${r.context})` : ''}`)
           .join('\n');
 
-        const corrected = await base44.integrations.Core.InvokeLLM({
+        const corrected = await base44.asServiceRole.integrations.Core.InvokeLLM({
           prompt: `You are the SUNO PROMPT CORRECTION ENGINE.
 Rewrite the Suno v5.5 prompt below to strictly comply with the user's learned hard rules.
 Do NOT change musical intent. ONLY apply mechanical corrections.

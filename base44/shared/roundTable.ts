@@ -7,7 +7,7 @@ export async function prepareRoundTable(base44, user, args, records) {
   if (debug_smas && user.role !== 'admin') throw new Error('Council diagnostics require an administrator.');
   if (!debug_smas && (!session_id || !turn_id)) throw new Error('Save the session and provide a turn ID before starting a Round Table reply.');
   const session = session_id ? await base44.entities.ChatSession.get(session_id) : null;
-  if (session && (session.created_by_id ? session.created_by_id !== user.id : session.created_by !== user.email)) throw new Error('This is not your council session.');
+  if (session && session.created_by_id !== user.id) throw new Error('This is not your council session.');
   const pool = councilPool(records);
   const state = { ...defaultState(), ...(session?.round_table_state || {}) };
   // Old sessions had only a cohort counter; migrate conservatively without inventing extra rounds.

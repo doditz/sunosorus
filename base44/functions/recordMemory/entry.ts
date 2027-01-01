@@ -45,7 +45,7 @@ Deno.serve(async (req) => {
       return Response.json({ success: true, created: 0, skipped: 'missing_context' });
     }
 
-    const extraction = await base44.integrations.Core.InvokeLLM({
+    const extraction = await base44.asServiceRole.integrations.Core.InvokeLLM({
       prompt: `You are a rule-extraction engine for a music prompt-engineering app (Suno v5.5 + NEURONAS µSMAS).
 Analyze the following exchange. Extract rules in exactly TWO cases:
 1. The USER is correcting a real mistake the ASSISTANT made.

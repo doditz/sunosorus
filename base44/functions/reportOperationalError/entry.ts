@@ -7,6 +7,8 @@ export default async function(req) {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    // Diagnostics, service-role repairs and admin notifications are admin-only.
+    if (user.role !== 'admin') return Response.json({ error: 'Administrator required' }, { status: 403 });
     const body = await req.json();
     const source = ['frontend', 'operation', 'diagnostic'].includes(body.source) ? body.source : 'operation';
     const operation = String(body.operation || 'unknown').slice(0, 120);

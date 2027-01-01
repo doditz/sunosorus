@@ -87,7 +87,7 @@ FINAL LYRICS:    ${(f.final_lyrics || '').slice(0, 400)}`).join('\n\n');
         required: ['suggestions']
       };
 
-      const llmOut = await base44.integrations.Core.InvokeLLM({
+      const llmOut = await base44.asServiceRole.integrations.Core.InvokeLLM({
         prompt: `You are the H.A.F. OPTIMIZATION AGENT.
 Analyze the user's prompt-feedback history and produce AT MOST 5 concrete, non-redundant optimization suggestions.
 Each suggestion becomes a new imperative HARD RULE in sparse memory if accepted — so be specific, testable, and mechanical.

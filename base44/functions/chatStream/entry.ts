@@ -153,7 +153,7 @@ export default async function(req) {
       ? `\n\n[SYSTEM REMINDER — CURRENT COUNCIL ONLY: ignore any persona lineup visible in the transcript above (the legacy 3-voice LE BÂTISSEUR / LA LANGUE / LA FRÉQUENCE pattern is deprecated). Answer using the ACTIVE LINEUP from the system prompt: at least 4 distinct members by uppercase ID, including the seated atypical_critical member.]`
       : '';
 
-    const content = await base44.integrations.Core.InvokeLLM({
+    const content = await base44.asServiceRole.integrations.Core.InvokeLLM({
       prompt: `${system}${rtHeader ? '\n\n' + rtHeader : ''}\n\n---\n\n${history}${lineupReminder}${rtScript ? '\n\n' + rtScript : ''}\n\nAssistant:`,
       model: model || 'gemini_3_1_pro',
       add_context_from_internet: true
