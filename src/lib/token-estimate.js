@@ -12,7 +12,9 @@ export function estimateMessagesTokens(messages = []) {
 // Approximate context windows per model (input budget, not output).
 export const CONTEXT_WINDOWS = {
   'gemini_3_1_pro': 1000000,
-  'deepseek-v4-pro': 1000000,
+  'gemini_3_8_flash': 1000000,
+  'deepseek-v4-pro': 1048576,
+  'deepseek-flash': 1048576,
 };
 
 export function contextBudget(modelId) {

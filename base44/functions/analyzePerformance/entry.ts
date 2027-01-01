@@ -20,17 +20,17 @@ function aggregate(feedbacks, keyFn) {
   })).sort((a, b) => b.count - a.count);
 }
 
-Deno.serve(async (req) => {
+export default async function(req) {
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
+    const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
     const body = await req.json().catch(() => ({}));
     const generateSuggestions = body?.generate_suggestions !== false;
 
     const feedbacks = await base44.entities.PromptFeedback.filter(
-      { created_by: user.email }, '-created_date', 500
+      { created_by_id: user.id }, '-created_date', 500
     );
 
     const stats = {
@@ -60,7 +60,7 @@ ORIGINAL LYRICS: ${(f.original_lyrics || '').slice(0, 400)}
 FINAL LYRICS:    ${(f.final_lyrics || '').slice(0, 400)}`).join('\n\n');
 
       const existingRules = await base44.entities.MemoryRule.filter(
-        { created_by: user.email, active: true }, '-priority', 50
+        { created_by_id: user.id, active: true }, '-priority', 50
       );
       const existingBlock = existingRules.map(r => `- [${r.category}] ${r.rule}`).join('\n') || '(none)';
 
@@ -111,7 +111,7 @@ ${sample || '(none — skip)'}`,
 
       // Persist as pending suggestions; dedupe against existing pending ones
       const existingPending = await base44.entities.OptimizationSuggestion.filter(
-        { created_by: user.email, status: 'pending' }, '-created_date', 100
+        { created_by_id: user.id, status: 'pending' }, '-created_date', 100
       );
       const normalize = s => (s || '').toLowerCase().replace(/[^a-z0-9 ]/g, '').trim();
       const pendingKeys = new Set(existingPending.map(s => normalize(s.proposed_rule)));
@@ -132,11 +132,11 @@ ${sample || '(none — skip)'}`,
       }
 
       suggestions = await base44.entities.OptimizationSuggestion.filter(
-        { created_by: user.email, status: 'pending' }, '-priority', 50
+        { created_by_id: user.id, status: 'pending' }, '-priority', 50
       );
     } else {
       suggestions = await base44.entities.OptimizationSuggestion.filter(
-        { created_by: user.email, status: 'pending' }, '-priority', 50
+        { created_by_id: user.id, status: 'pending' }, '-priority', 50
       );
     }
 
@@ -144,4 +144,4 @@ ${sample || '(none — skip)'}`,
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }
-});
+}

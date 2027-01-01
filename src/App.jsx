@@ -10,6 +10,7 @@ import Login from '@/pages/Login';
 import Register from '@/pages/Register';
 import ForgotPassword from '@/pages/ForgotPassword';
 import ResetPassword from '@/pages/ResetPassword';
+import OAuthConsent from '@/pages/OAuthConsent';
 import OperationalMonitor from '@/components/OperationalMonitor';
 import AppErrorBoundary from '@/components/AppErrorBoundary';
 
@@ -25,6 +26,7 @@ function App() {
             <Route path="/register" element={<Register />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/reset-password" element={<ResetPassword />} />
+            <Route path="/oauth/consent" element={<OAuthConsent />} />
             <Route element={<AppErrorBoundary><ProtectedRoute /></AppErrorBoundary>}>
               <Route path="/" element={<CompositorStudio />} />
               <Route path="*" element={<PageNotFound />} />

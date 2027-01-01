@@ -5,11 +5,12 @@ const REPORT_KEY = 'KB_WEEKLY_OPTIMIZATION_REPORT';
 // Runs weekly via scheduled automation. Audits all KnowledgeBase entries for
 // consistency, produces a summary + proposed fixes, and stores the result in a
 // dedicated report entry (REPORT_KEY). It NEVER rewrites the source entries.
-Deno.serve(async (req) => {
+export default async function(req) {
   try {
     const base44 = createClientFromRequest(req);
-    const isAuth = await base44.auth.isAuthenticated();
-    if (!isAuth) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
+    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    if (user.role !== 'admin') return Response.json({ error: 'Administrator required' }, { status: 403 });
 
     const entries = await base44.asServiceRole.entities.KnowledgeBase.list('-updated_date', 100);
     const sources = entries.filter(e => e.key !== REPORT_KEY);
@@ -81,4 +82,4 @@ ${corpus}`,
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }
-});
+}

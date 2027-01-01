@@ -998,12 +998,13 @@ Suno AI v5 Playbook: Complete Guide (Free & Pro) - Jack Righteous, accessed Apri
 
 `;
 
-Deno.serve(async (req) => {
+export default async function(req) {
   try {
     const base44 = createClientFromRequest(req);
-    // Simple endpoint, just returns the knowledge string
+    const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
+    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
     return Response.json({ knowledge: SUNO_KNOWLEDGE });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }
-});
+}

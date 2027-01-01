@@ -50,10 +50,22 @@ export async function externalizeMessages(messages) {
     const content = String(message.content || '');
     if (content.length <= INLINE_LIMIT) return message;
 
-    let fileUrl = message.content_file_url || uploadCache.get(cacheKey(message));
+    let fileUri = message.content_file_uri || uploadCache.get(cacheKey(message));
     let compressed = message.compressed ?? hasCompression;
 
-    if (!fileUrl) {
+    // Preserve legacy public URLs on already-stored historical messages without re-uploading on every save,
+    // while all new oversized messages are uploaded via UploadPrivateFile.
+    if (!fileUri && message.content_file_url) {
+      return {
+        ...message,
+        content: content.slice(0, INLINE_LIMIT),
+        content_length: message.content_length || content.length,
+        compressed,
+        semantic_summary: message.semantic_summary || extractSemanticSummary(content)
+      };
+    }
+
+    if (!fileUri) {
       const ext = hasCompression ? 'txt.gz' : 'txt';
       const fileName = `chat-message-${message.timestamp || Date.now()}.${ext}`;
       let blob;
@@ -63,16 +75,16 @@ export async function externalizeMessages(messages) {
         blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
       }
       const file = new File([blob], fileName, { type: blob.type });
-      const uploaded = await base44.integrations.Core.UploadFile({ file });
-      fileUrl = uploaded.file_url;
+      const uploaded = await base44.integrations.Core.UploadPrivateFile({ file });
+      fileUri = uploaded.file_uri;
       compressed = hasCompression;
-      uploadCache.set(cacheKey(message), fileUrl);
+      uploadCache.set(cacheKey(message), fileUri);
     }
 
     return {
       ...message,
       content: content.slice(0, INLINE_LIMIT),
-      content_file_url: fileUrl,
+      content_file_uri: fileUri,
       content_length: content.length,
       compressed,
       semantic_summary: extractSemanticSummary(content)
@@ -80,11 +92,20 @@ export async function externalizeMessages(messages) {
   }));
 }
 
-export async function hydrateMessages(messages) {
+export async function hydrateMessages(messages, sessionId = null) {
   return Promise.all(messages.map(async message => {
-    if (!message.content_file_url) return message;
+    if (!message.content_file_uri && !message.content_file_url) return message;
     try {
-      const response = await fetch(message.content_file_url);
+      let targetUrl = message.content_file_url || null;
+      if (message.content_file_uri && sessionId) {
+        const res = await base44.functions.invoke('readChatMessageFile', {
+          session_id: sessionId,
+          file_uri: message.content_file_uri
+        });
+        targetUrl = res.data?.signed_url || null;
+      }
+      if (!targetUrl) return message;
+      const response = await fetch(targetUrl);
       if (!response.ok) return message;
       if (message.compressed) {
         const blob = await response.blob();

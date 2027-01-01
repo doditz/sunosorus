@@ -24,6 +24,11 @@
       "default": true,
       "description": "Whether to apply Sparse Memory rules for this session"
     },
+    "generation_history_enabled": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether to check private per-user GenerationLog history for this session"
+    },
     "temperature": {
       "type": "number",
       "default": 0.62,
@@ -44,7 +49,7 @@
     },
     "messages": {
       "type": "array",
-      "description": "Chat message history; oversized message bodies are gzip-compressed and stored in files, with a semantic summary kept inline for the memory system.",
+      "description": "Chat message history; oversized message bodies are gzip-compressed and stored privately, with a semantic summary kept inline for the memory system.",
       "items": {
         "type": "object",
         "properties": {
@@ -58,11 +63,15 @@
           },
           "content": {
             "type": "string",
-            "description": "Inline preview (truncated to INLINE_LIMIT). Full content is in content_file_url."
+            "description": "Inline preview (truncated to INLINE_LIMIT). Full content is in content_file_uri."
+          },
+          "content_file_uri": {
+            "type": "string",
+            "description": "Private storage URI for gzip-compressed oversized message body."
           },
           "content_file_url": {
             "type": "string",
-            "description": "Gzip-compressed file URL when content exceeds the inline limit."
+            "description": "Legacy file URL support for older sessions."
           },
           "content_length": {
             "type": "number",

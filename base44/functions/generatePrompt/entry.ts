@@ -1,4 +1,5 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { secrets } from 'base44:runtime';
 import { buildGenerationHistoryBlock } from '../../shared/generationHistory.ts';
 
 // NEURONAS µSMAS system prompt builder
@@ -61,18 +62,26 @@ function buildUserPrompt(params) {
 
 // Map UI model choice to InvokeLLM model id (Base44-hosted models)
 const GEMINI_MAP = {
+  'gemini_3_1_pro': 'gemini_3_1_pro',
+  'gemini_3_8_flash': 'gemini_3_8_flash',
   'gemini-3-1-pro': 'gemini_3_1_pro',
-  'gemini-3-flash': 'gemini_3_flash',
-  'gemini-3-1-flash-lite': 'gemini_3_flash',
-  'claude-opus-4-7': 'claude_opus_4_7',
-  'claude-sonnet-4-6': 'claude_sonnet_4_6'
+  'gemini-3-flash': 'gemini_3_8_flash',
+  'gemini-3-1-flash-lite': 'gemini_3_8_flash',
+  'claude-opus-4-7': 'claude_opus_5_5',
+  'claude-sonnet-4-6': 'claude-sonnet-5'
 };
 
-const DEEPSEEK_MODELS = ['deepseek-chat', 'deepseek-reasoner'];
+const DEEPSEEK_MAP = {
+  'deepseek-v4-pro': 'deepseek-v4-pro',
+  'deepseek-flash': 'deepseek-flash',
+  'deepseek-reasoner': 'deepseek-v4-pro',
+  'deepseek-chat': 'deepseek-flash'
+};
 
 async function callDeepSeek({ model, systemPrompt, userPrompt }) {
-  const apiKey = Deno.env.get('DEEEPSEEK_API_KEY');
+  const apiKey = secrets.get('DEEEPSEEK_API_KEY');
   if (!apiKey) throw new Error('DEEEPSEEK_API_KEY secret is not set');
+  const upstreamModel = DEEPSEEK_MAP[model] || 'deepseek-v4-pro';
 
   const response = await fetch('https://api.deepseek.com/v1/chat/completions', {
     method: 'POST',
@@ -81,7 +90,7 @@ async function callDeepSeek({ model, systemPrompt, userPrompt }) {
       'Authorization': `Bearer ${apiKey}`
     },
     body: JSON.stringify({
-      model,
+      model: upstreamModel,
       messages: [
         { role: 'system', content: systemPrompt + '\n\nReturn ONLY valid JSON, no markdown fences.' },
         { role: 'user', content: userPrompt }
@@ -89,7 +98,8 @@ async function callDeepSeek({ model, systemPrompt, userPrompt }) {
       max_tokens: 4096,
       temperature: 0.8,
       response_format: { type: 'json_object' }
-    })
+    }),
+    signal: AbortSignal.timeout(180000)
   });
 
   if (!response.ok) {
@@ -108,19 +118,19 @@ async function callDeepSeek({ model, systemPrompt, userPrompt }) {
   }
 }
 
-Deno.serve(async (req) => {
+export default async function(req) {
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
+    const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const body = await req.json();
+    const body = await req.json().catch(() => ({}));
     const { smas_enabled, quebecois, model, memory_enabled = true, generation_history_enabled = true, ...params } = body;
 
     let rules = [];
     if (memory_enabled) {
       rules = await base44.entities.MemoryRule.filter(
-        { created_by: user.email, active: true },
+        { created_by_id: user.id, active: true },
         '-priority',
         20
       );
@@ -134,17 +144,17 @@ Deno.serve(async (req) => {
       console.warn("Failed to load knowledge base:", e);
     }
 
-    const genHistory = generation_history_enabled ? await buildGenerationHistoryBlock(base44, user.email, { excludeSessionId: body.session_id || null }) : '';
+    const genHistory = generation_history_enabled ? await buildGenerationHistoryBlock(base44, user.id, { excludeSessionId: body.session_id || null }) : '';
     const systemPrompt = buildSystemPrompt({ smasEnabled: smas_enabled, quebecois, memoryRules: rules || [], knowledge: knowledgeBase }) + genHistory;
     const userPrompt = buildUserPrompt(params);
 
     let result;
-    if (DEEPSEEK_MODELS.includes(model)) {
+    if (model && model in DEEPSEEK_MAP) {
       result = await callDeepSeek({ model, systemPrompt, userPrompt });
     } else {
       result = await base44.asServiceRole.integrations.Core.InvokeLLM({
         prompt: `${systemPrompt}\n\n---\n\n${userPrompt}`,
-        model: GEMINI_MAP[model] || 'gemini_3_flash',
+        model: GEMINI_MAP[model] || 'gemini_3_8_flash',
         response_json_schema: {
           type: 'object',
           properties: {
@@ -214,7 +224,7 @@ ${result.lyrics || '(empty)'}
 ${result.style_prompt || '(empty)'}
 
 Return ONLY the clean copy-paste-ready lyrics + style_prompt, plus a brief corrections_applied list (the list itself can describe what was stripped/rewritten).`,
-          model: 'gemini_3_flash',
+          model: 'gemini_3_8_flash',
           response_json_schema: {
             type: 'object',
             properties: {
@@ -271,4 +281,4 @@ Return ONLY the clean copy-paste-ready lyrics + style_prompt, plus a brief corre
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }
-});
+}

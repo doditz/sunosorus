@@ -28,7 +28,7 @@ export default function StyleLibrary({ onLoadTemplate }) {
     setLoading(true);
     const me = await base44.auth.me().catch(() => null);
     const list = me
-      ? await base44.entities.StyleTemplate.filter({ created_by: me.email }, '-created_date', 300)
+      ? await base44.entities.StyleTemplate.filter({ created_by_id: me.id }, '-created_date', 300)
       : [];
     setItems(list);
     setLoading(false);

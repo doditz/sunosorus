@@ -24,7 +24,7 @@ function fmtTs(iso, tz) {
 
 function buildSystemPrompt(smasEnabled, memoryRules = [], modelId = 'unknown', knowledge = '', smasBlock = '') {
   const identity = `=== HARD IDENTITY FACTS — NON-NEGOTIABLE ===
-Today's date is ${todayISO()}. We are in 2026.
+Today's date is ${todayISO()}. We are in ${new Date().getUTCFullYear()}.
 You are being invoked via the Base44 platform on the upstream model endpoint: "${modelId}".
 If the user asks what model you are, what your version is, who made you, or what your training cutoff is:
   - State the endpoint exactly as: "${modelId}".
@@ -128,7 +128,7 @@ export default async function(req) {
     let rules = [];
     if (memory_enabled) {
       rules = await base44.entities.MemoryRule.filter(
-        { created_by: user.email, active: true },
+        { created_by_id: user.id, active: true },
         '-priority',
         20
       );
@@ -142,7 +142,7 @@ export default async function(req) {
       console.warn("Failed to load knowledge base:", e);
     }
 
-    const genHistory = generation_history_enabled ? await buildGenerationHistoryBlock(base44, user.email, { excludeSessionId: session_id }) : '';
+    const genHistory = generation_history_enabled ? await buildGenerationHistoryBlock(base44, user.id, { excludeSessionId: session_id }) : '';
 
     const nowIso = new Date().toISOString();
     const firstTs = (messages || []).find(m => m.timestamp)?.timestamp || nowIso;
@@ -174,8 +174,9 @@ export default async function(req) {
       payload.push({ role: 'system', content: rtScript });
     }
 
-    // Map internal UI model ID to DeepSeek actual model endpoint
-    const upstreamModel = (model === 'deepseek-v4-pro') ? 'deepseek-reasoner' : (model || 'deepseek-reasoner');
+    // Verified live DeepSeek V4 API model IDs (deepseek-chat & deepseek-reasoner were retired July 24, 2026)
+    const ALLOWED_DEEPSEEK = new Set(['deepseek-v4-pro', 'deepseek-flash']);
+    const upstreamModel = ALLOWED_DEEPSEEK.has(model) ? model : 'deepseek-v4-pro';
 
     const resp = await fetch('https://api.deepseek.com/v1/chat/completions', {
       method: 'POST',
@@ -189,7 +190,8 @@ export default async function(req) {
         max_tokens: 8192,
         temperature: temp,
         stream: true
-      })
+      }),
+      signal: AbortSignal.timeout(240000)
     });
 
     if (!resp.ok) {

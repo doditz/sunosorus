@@ -24,7 +24,7 @@ function fmtTs(iso, tz) {
 
 function buildSystemPrompt(smasEnabled, memoryRules = [], modelId = 'unknown', knowledge = '', smasBlock = '') {
   const identity = `=== HARD IDENTITY FACTS — NON-NEGOTIABLE ===
-Today's date is ${todayISO()}. We are in 2026.
+Today's date is ${todayISO()}. We are in ${new Date().getUTCFullYear()}.
 You are being invoked via the Base44 platform on the upstream model endpoint: "${modelId}".
 If the user asks what model you are, what your version is, who made you, or what your training cutoff is:
   - State the endpoint exactly as: "${modelId}".
@@ -123,7 +123,7 @@ export default async function(req) {
     let rules = [];
     if (memory_enabled) {
       rules = await base44.entities.MemoryRule.filter(
-        { created_by: user.email, active: true },
+        { created_by_id: user.id, active: true },
         '-priority',
         20
       );
@@ -137,7 +137,7 @@ export default async function(req) {
       console.warn("Failed to load knowledge base:", e);
     }
 
-    const genHistory = generation_history_enabled ? await buildGenerationHistoryBlock(base44, user.email, { excludeSessionId: session_id }) : '';
+    const genHistory = generation_history_enabled ? await buildGenerationHistoryBlock(base44, user.id, { excludeSessionId: session_id }) : '';
 
     const nowIso = new Date().toISOString();
     const firstTs = (messages || []).find(m => m.timestamp)?.timestamp || nowIso;
@@ -153,9 +153,13 @@ export default async function(req) {
       ? `\n\n[SYSTEM REMINDER — CURRENT COUNCIL ONLY: ignore any persona lineup visible in the transcript above (the legacy 3-voice LE BÂTISSEUR / LA LANGUE / LA FRÉQUENCE pattern is deprecated). Answer using the ACTIVE LINEUP from the system prompt: at least 4 distinct members by uppercase ID, including the seated atypical_critical member.]`
       : '';
 
+    // Only Gemini models support add_context_from_internet in InvokeLLM
+    const WEB_MODELS = new Set(['gemini_3_1_pro', 'gemini_3_8_flash', 'gemini_3_flash']);
+    const resolvedModel = WEB_MODELS.has(model) ? model : 'gemini_3_1_pro';
+
     const content = await base44.asServiceRole.integrations.Core.InvokeLLM({
       prompt: `${system}${rtHeader ? '\n\n' + rtHeader : ''}\n\n---\n\n${history}${lineupReminder}${rtScript ? '\n\n' + rtScript : ''}\n\nAssistant:`,
-      model: model || 'gemini_3_1_pro',
+      model: resolvedModel,
       add_context_from_internet: true
     });
     

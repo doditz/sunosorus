@@ -20,7 +20,10 @@ export default function GenerationHistory() {
 
   const load = async () => {
     setLoading(true);
-    const list = await base44.entities.GenerationLog.list('-created_date', 200);
+    const me = await base44.auth.me().catch(() => null);
+    const list = me
+      ? await base44.entities.GenerationLog.filter({ created_by_id: me.id }, '-created_date', 200)
+      : [];
     setLogs(list);
     setLoading(false);
   };
@@ -33,7 +36,10 @@ export default function GenerationHistory() {
   };
 
   const deleteAll = async () => {
-    await base44.entities.GenerationLog.deleteMany({});
+    const me = await base44.auth.me().catch(() => null);
+    if (me?.id) {
+      await base44.entities.GenerationLog.deleteMany({ created_by_id: me.id });
+    }
     setConfirmDeleteAll(false);
     load();
   };

@@ -46,7 +46,7 @@ export async function runDiagnostics(base44, options = {}) {
   if (config.check_deepseek_api !== false) checks.push(await timed('EXTERNAL API · DeepSeek /models', 'backend', async () => {
     const key = secrets.get('DEEEPSEEK_API_KEY');
     if (!key) throw new Error('cannot test — secret missing');
-    const response = await fetch('https://api.deepseek.com/v1/models', { headers: { Authorization: `Bearer ${key}` } });
+    const response = await fetch('https://api.deepseek.com/v1/models', { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(15000) });
     if (!response.ok) throw new Error(`HTTP ${response.status}: ${(await response.text()).slice(0, 200)}`);
     const data = await response.json();
     availableModels = (data.data || []).map(model => model.id);
@@ -68,8 +68,8 @@ export async function runDiagnostics(base44, options = {}) {
   if (mode === 'full' && config.check_external_llm !== false) checks.push(await timed('LLM ROUND-TRIP · external pipe', 'backend', async () => {
     const key = secrets.get('DEEEPSEEK_API_KEY');
     if (!key) throw new Error('cannot test — secret missing');
-    const model = availableModels[0] || 'deepseek-chat';
-    const response = await fetch('https://api.deepseek.com/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` }, body: JSON.stringify({ model, messages: [{ role: 'user', content: 'Reply with exactly the single word: PONG' }], max_tokens: 64 }) });
+    const model = availableModels[0] || 'deepseek-flash';
+    const response = await fetch('https://api.deepseek.com/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` }, body: JSON.stringify({ model, messages: [{ role: 'user', content: 'Reply with exactly the single word: PONG' }], max_tokens: 64 }), signal: AbortSignal.timeout(30000) });
     if (!response.ok) throw new Error(`HTTP ${response.status}: ${(await response.text()).slice(0, 200)}`);
     const data = await response.json();
     const text = data.choices?.[0]?.message?.content || '';

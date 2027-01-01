@@ -34,13 +34,13 @@ function dedupeKey(rule) {
   return rule.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().slice(0, 80);
 }
 
-Deno.serve(async (req) => {
+export default async function(req) {
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
+    const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const { user_message, assistant_message } = await req.json();
+    const { user_message, assistant_message } = await req.json().catch(() => ({}));
     if (!user_message || !assistant_message) {
       return Response.json({ success: true, created: 0, skipped: 'missing_context' });
     }
@@ -64,7 +64,7 @@ ${assistant_message}
 
 --- USER (potential correction) ---
 ${user_message}`,
-      model: 'gemini_3_flash',
+      model: 'gemini_3_8_flash',
       response_json_schema: EXTRACTION_SCHEMA
     });
 
@@ -72,8 +72,8 @@ ${user_message}`,
       return Response.json({ success: true, created: 0 });
     }
 
-    // Load existing rules for dedup (per-user)
-    const existing = await base44.entities.MemoryRule.filter({ created_by: user.email });
+    // Load existing rules for dedup (strictly per-user via created_by_id)
+    const existing = await base44.entities.MemoryRule.filter({ created_by_id: user.id });
     const existingKeys = new Set(existing.map(r => dedupeKey(r.rule)));
 
     let created = 0;
@@ -106,4 +106,4 @@ ${user_message}`,
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }
-});
+}

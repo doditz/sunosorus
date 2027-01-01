@@ -1,18 +1,18 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
-Deno.serve(async (req) => {
+export default async function(req) {
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
+    const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const { suggestion_id, action } = await req.json();
+    const { suggestion_id, action } = await req.json().catch(() => ({}));
     if (!suggestion_id || !action) {
       return Response.json({ error: 'suggestion_id and action required' }, { status: 400 });
     }
 
     const suggestion = await base44.entities.OptimizationSuggestion.filter(
-      { id: suggestion_id, created_by: user.email }
+      { id: suggestion_id, created_by_id: user.id }
     );
     const s = suggestion?.[0];
     if (!s) return Response.json({ error: 'Not found' }, { status: 404 });
@@ -40,4 +40,4 @@ Deno.serve(async (req) => {
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }
-});
+}

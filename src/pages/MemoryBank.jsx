@@ -28,7 +28,7 @@ export default function MemoryBank() {
     // but filtering by created_by makes intent explicit.
     const me = await base44.auth.me().catch(() => null);
     const list = me
-      ? await base44.entities.MemoryRule.filter({ created_by: me.email }, '-priority', 200)
+      ? await base44.entities.MemoryRule.filter({ created_by_id: me.id }, '-priority', 200)
       : [];
     setRules(list);
     setLoading(false);

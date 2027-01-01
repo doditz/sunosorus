@@ -2,10 +2,12 @@
 
 export const MODELS = [
   { id: 'gemini_3_1_pro', label: 'Gemini 3.1 Pro (Internal + Web)' },
-  { id: 'deepseek-v4-pro', label: 'DeepSeek V4 Pro (External + Max Effort)' },
+  { id: 'gemini_3_8_flash', label: 'Gemini 3.8 Flash (Internal Fast + Web)' },
+  { id: 'deepseek-v4-pro', label: 'DeepSeek V4 Pro (External 1M)' },
+  { id: 'deepseek-flash', label: 'DeepSeek V4.1 Flash (External Fast 1M)' },
 ];
 
-export const DEEPSEEK_MODELS = ['deepseek-v4-pro'];
+export const DEEPSEEK_MODELS = ['deepseek-v4-pro', 'deepseek-flash'];
 
 export const GENRE_SUGGESTIONS = [
   'Ska-punk', 'Djent progressive metal', 'Brasscore fusion',

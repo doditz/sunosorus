@@ -5,8 +5,10 @@ import SettingsSection from '@/components/haf/SettingsSection';
 import DefaultsForm from '@/components/haf/DefaultsForm';
 import PersonaRosterConfig from '@/components/haf/PersonaRosterConfig';
 import { loadSettings, saveSettingsPatch } from '@/lib/user-settings';
+import { useAuth } from '@/lib/AuthContext';
 
 export default function AppSettings() {
+  const { user } = useAuth();
   const [settings, setSettings] = useState(null);
   const [personas, setPersonas] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -60,9 +62,11 @@ export default function AppSettings() {
             <SettingsSection title="⬢ CHAT & DEBATE DEFAULTS" icon={Sliders}>
               <DefaultsForm settings={settings} personas={personas} onSave={save} />
             </SettingsSection>
-            <SettingsSection title="⬢ PERSONA ROSTER" icon={Users} defaultOpen={false}>
-              <PersonaRosterConfig personas={personas} onToggle={togglePersona} />
-            </SettingsSection>
+            {user?.role === 'admin' && (
+              <SettingsSection title="⬢ PERSONA ROSTER (ADMIN)" icon={Users} defaultOpen={false}>
+                <PersonaRosterConfig personas={personas} onToggle={togglePersona} />
+              </SettingsSection>
+            )}
           </>
         )}
       </div>

@@ -68,7 +68,7 @@ export default function ChatAssistant() {
     setSessionsLoading(true);
     const me = await base44.auth.me().catch(() => null);
     const list = me
-      ? await base44.entities.ChatSession.filter({ created_by: me.email }, '-updated_date', 100)
+      ? await base44.entities.ChatSession.filter({ created_by_id: me.id }, '-updated_date', 100)
       : [];
     setSessions(list);
     setSessionsLoading(false);
@@ -109,7 +109,7 @@ export default function ChatAssistant() {
     setActiveId(s.id);
     const storedMessages = Array.isArray(s.messages) && s.messages.length > 0 ? s.messages : [GREETING];
     setMessages(storedMessages);
-    const restoredMessages = await hydrateMessages(storedMessages);
+    const restoredMessages = await hydrateMessages(storedMessages, s.id);
     if (sessionIdRef.current === s.id) setMessages(restoredMessages);
     if (s.model) setModel(s.model);
     if (typeof s.smas_enabled === 'boolean') setSmas(s.smas_enabled);
@@ -161,14 +161,14 @@ export default function ChatAssistant() {
       const persistedMessages = await externalizeMessages(msgs);
       if (sessionId) {
         await base44.entities.ChatSession.update(sessionId, {
-          messages: persistedMessages, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, temperature,
+          messages: persistedMessages, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, generation_history_enabled: genHistoryEnabled, temperature,
           base_style_prompt: baseRef.current.style, base_lyrics: baseRef.current.lyrics
         });
       } else {
         const firstUser = msgs.find(m => m.role === 'user');
         const title = (firstUser?.content || 'New Session').slice(0, 60);
         const created = await base44.entities.ChatSession.create({
-          title, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, temperature, messages: persistedMessages,
+          title, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, generation_history_enabled: genHistoryEnabled, temperature, messages: persistedMessages,
           base_style_prompt: baseRef.current.style, base_lyrics: baseRef.current.lyrics
         });
         sessionIdRef.current = created.id;
@@ -178,7 +178,7 @@ export default function ChatAssistant() {
       setSavedFlash(true);
       setTimeout(() => setSavedFlash(false), 1200);
     }, 800);
-  }, [activeId, model, smas, stayInDebate, memoryEnabled, temperature, loadSessions]);
+  }, [activeId, model, smas, stayInDebate, memoryEnabled, genHistoryEnabled, temperature, loadSessions]);
 
   const saveNow = async () => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
@@ -187,14 +187,14 @@ export default function ChatAssistant() {
     const persistedMessages = await externalizeMessages(messages);
     if (sessionIdRef.current) {
       await base44.entities.ChatSession.update(sessionIdRef.current, {
-        messages: persistedMessages, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, temperature,
+        messages: persistedMessages, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, generation_history_enabled: genHistoryEnabled, temperature,
         base_style_prompt: baseRef.current.style, base_lyrics: baseRef.current.lyrics
       });
     } else {
       const firstUser = messages.find(m => m.role === 'user');
       const title = (firstUser?.content || 'New Session').slice(0, 60);
       const created = await base44.entities.ChatSession.create({
-        title, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, temperature, messages: persistedMessages,
+        title, model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, generation_history_enabled: genHistoryEnabled, temperature, messages: persistedMessages,
         base_style_prompt: baseRef.current.style, base_lyrics: baseRef.current.lyrics
       });
       sessionIdRef.current = created.id;
@@ -304,7 +304,7 @@ export default function ChatAssistant() {
       let sessionId = sessionIdRef.current;
       const persistedNext = await externalizeMessages(next);
       if (!sessionId) {
-        const created = await base44.entities.ChatSession.create({ title: text.slice(0, 60), model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, temperature, messages: persistedNext, base_style_prompt: baseRef.current.style, base_lyrics: baseRef.current.lyrics });
+        const created = await base44.entities.ChatSession.create({ title: text.slice(0, 60), model, smas_enabled: smas, stay_in_debate: stayInDebate, memory_enabled: memoryEnabled, generation_history_enabled: genHistoryEnabled, temperature, messages: persistedNext, base_style_prompt: baseRef.current.style, base_lyrics: baseRef.current.lyrics });
         sessionId = created.id;
         sessionIdRef.current = sessionId;
         setActiveId(sessionId);
@@ -500,6 +500,9 @@ export default function ChatAssistant() {
               const v = !genHistoryEnabled;
               setGenHistoryEnabled(v);
               saveSettingsPatch({ default_generation_history: v }).catch(() => {});
+              if (activeId) {
+                base44.entities.ChatSession.update(activeId, { generation_history_enabled: v }).catch(() => {});
+              }
             }}
             className={`flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-1 rounded-sm border transition-colors ${
               genHistoryEnabled

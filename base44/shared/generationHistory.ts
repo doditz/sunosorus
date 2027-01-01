@@ -10,11 +10,12 @@
  * @param {string|null} [opts.excludeSessionId] - Current session ID to exclude (optional).
  * @returns {Promise<string>} A formatted context block string (empty if no history).
  */
-export async function buildGenerationHistoryBlock(base44, userEmail, opts = {}) {
+export async function buildGenerationHistoryBlock(base44, userId, opts = {}) {
   const { limit = 15, excludeSessionId = null } = opts;
+  if (!userId) return '';
   try {
     const records = await base44.entities.GenerationLog.filter(
-      { created_by: userEmail },
+      { created_by_id: userId },
       '-created_date',
       limit
     );

@@ -1,0 +1,24 @@
+# Sunosorous — H.A.F. AI Music Composition & Suno Prompt Studio
+
+> Sunosorous is an AI-assisted music composition and prompt-engineering studio built for songwriters and producers. It combines a 32-member cooperative debate council (NEURONAS µSMAS) with structured Suno style/lyric compilation, per-user Sparse Memory rules, and anti-repetition Generation History.
+
+Canonical URL: https://sunosorous.base44.app
+
+## Core Capabilities
+
+- **Chat & µSMAS Council Debate**: Interactive musical collaborator with a 32-persona roster spanning STRUCTURE, FEEL, and GATE hemispheres, moderated by DODITZ.AI, with continuous Round Table mode and mathematical convergence telemetry (GC).
+- **Prompt Builder**: Structured compiler for Suno style descriptors (up to 1,000 characters), bracketed section metatags, BPM/meter targeting, instrument swap logic, Québécois Joual phonetics, and automated Sparse Memory post-correction.
+- **Composer Agent**: Interview-first AI collaborator that challenges weak musical assumptions before converging on copy-paste-ready style and lyric blocks.
+- **Sparse Memory Bank**: Per-user imperative rules automatically extracted from user corrections and enforced on future generations.
+- **Generation History & Style Library**: Private per-user prompt archive and anti-repetition log supporting JSON and Homemade Format (`{lyrics}`, `{style}`, `{blocked}`) import/export.
+
+## Privacy & Security Model
+
+- All user sessions, Sparse Memory rules, saved prompts, style templates, feedback, and generation history are strictly isolated per authenticated user (`created_by_id` row-level security).
+- Oversized chat transcripts are gzip-compressed in private storage and accessed only through short-lived signed URLs verified against session ownership.
+
+## Entry Points
+
+- [Sunosorous Studio](https://sunosorous.base44.app/): Main workspace (requires account sign-in to access private sessions and studio tools).
+- [Sign In](https://sunosorous.base44.app/login): Email/password or Google authentication.
+- [Create Account](https://sunosorous.base44.app/register): Register a new studio account.
